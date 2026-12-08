@@ -1,0 +1,38 @@
+"use client";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Lock, MoreHorizontal, Trash2, Unlock } from "lucide-react";
+import { deleteActivity, setActivityPrivate } from "@/app/actions/log";
+
+export function OwnerMenu({ id, isPrivate }: { id: string; isPrivate: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [, start] = useTransition();
+  const router = useRouter();
+  return (
+    <div className="relative">
+      <button aria-label="More" onClick={() => setOpen(!open)} className="flex h-10 w-10 items-center justify-center rounded-full bg-raised">
+        <MoreHorizontal size={20} />
+      </button>
+      {open && (
+        <div className="card absolute top-12 right-0 z-40 w-56 overflow-hidden p-1 shadow-2xl">
+          <button
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left active:bg-raised"
+            onClick={() => start(async () => { await setActivityPrivate(id, !isPrivate); setOpen(false); })}
+          >
+            {isPrivate ? <Unlock size={18} /> : <Lock size={18} />} {isPrivate ? "Share with friends" : "Make private"}
+          </button>
+          <button
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-danger active:bg-raised"
+            onClick={() => {
+              if (!confirm) return setConfirm(true);
+              start(async () => { await deleteActivity(id); router.replace("/"); });
+            }}
+          >
+            <Trash2 size={18} /> {confirm ? "Tap again to delete" : "Delete"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

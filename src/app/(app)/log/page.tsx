@@ -1,0 +1,88 @@
+import Link from "next/link";
+import { ChevronRight, Coffee, Cookie, Footprints, Moon, Sandwich, UtensilsCrossed, Waves } from "lucide-react";
+import { requireUser } from "@/lib/supabase/server";
+import { PageHeader } from "@/components/page-header";
+import { NewTemplateButton } from "@/components/new-template-button";
+import { colorOf } from "@/lib/colors";
+
+export const dynamic = "force-dynamic";
+
+const meals = [
+  { slot: "breakfast", label: "Breakfast", icon: Coffee },
+  { slot: "lunch", label: "Lunch", icon: Sandwich },
+  { slot: "dinner", label: "Dinner", icon: UtensilsCrossed },
+  { slot: "snack", label: "Snack", icon: Cookie },
+];
+
+export default async function LogPage() {
+  const { supabase, user } = await requireUser();
+  const { data: templates } = await supabase
+    .from("workout_templates")
+    .select("id, name, color, template_exercises(count)")
+    .eq("user_id", user.id)
+    .order("created_at");
+
+  return (
+    <div>
+      <PageHeader title="Log" />
+      <div className="space-y-7 px-4">
+        <section>
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="font-display text-[18px] font-bold">Workouts</h2>
+            <span className="text-[13px] text-mute">Tap one to start or edit</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {(templates ?? []).map((t) => {
+              const count = (t.template_exercises as unknown as { count: number }[])[0]?.count ?? 0;
+              return (
+                <Link key={t.id} href={`/log/templates/${t.id}`} className="card relative overflow-hidden p-4 active:scale-[0.98]">
+                  <span className="absolute inset-x-0 top-0 h-1" style={{ background: colorOf(t.color) }} />
+                  <div className="font-display truncate text-[20px] font-bold">{t.name}</div>
+                  <div className="mt-6 text-[13px] text-mute">
+                    {count} exercise{count === 1 ? "" : "s"}
+                  </div>
+                </Link>
+              );
+            })}
+            <NewTemplateButton />
+          </div>
+        </section>
+
+        <section>
+          <h2 className="font-display mb-3 text-[18px] font-bold">Cardio</h2>
+          <div className="grid grid-cols-2 gap-3">
+            <Link href="/log/run" className="card flex items-center gap-3 p-4 active:scale-[0.98]">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-run/15 text-run"><Footprints size={22} /></span>
+              <span className="font-display text-[18px] font-bold">Run</span>
+            </Link>
+            <Link href="/log/swim" className="card flex items-center gap-3 p-4 active:scale-[0.98]">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-swim/15 text-swim"><Waves size={22} /></span>
+              <span className="font-display text-[18px] font-bold">Swim</span>
+            </Link>
+          </div>
+        </section>
+
+        <section>
+          <h2 className="font-display mb-3 text-[18px] font-bold">Sleep and steps</h2>
+          <Link href="/me#health" className="card flex items-center gap-3 p-4">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-swim/15 text-swim"><Moon size={22} /></span>
+            <span className="flex-1 text-[15px]">Synced from your watch or ring, or add them yourself</span>
+            <ChevronRight size={20} className="text-mute" />
+          </Link>
+        </section>
+
+        <section>
+          <h2 className="font-display mb-3 text-[18px] font-bold">Food</h2>
+          <div className="grid grid-cols-4 gap-2">
+            {meals.map(({ slot, label, icon: Icon }) => (
+              <Link key={slot} href={`/log/meal?slot=${slot}`} className="card flex flex-col items-center gap-2 px-1 py-4 active:scale-[0.97]">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-meal/15 text-meal"><Icon size={20} /></span>
+                <span className="text-[13px] font-semibold">{label}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

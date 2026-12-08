@@ -1,0 +1,53 @@
+export type ActivityType = "workout" | "run" | "swim" | "meal";
+export type MealSlot = "breakfast" | "lunch" | "dinner" | "snack";
+
+export type Profile = { id: string; username: string; display_name: string; avatar_path: string | null };
+
+export type RunData = { distance_km: number; duration_s: number; splits_s: number[]; route_note?: string };
+export type SwimData = { duration_s: number; pool_length_m: number; lengths: number };
+export type MealData = {
+  meal: MealSlot;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  estimated: boolean;
+};
+export type WorkoutData = { template_id?: string | null; duration_min?: number };
+
+export type Activity = {
+  id: string;
+  user_id: string;
+  type: ActivityType;
+  title: string;
+  notes: string | null;
+  is_private: boolean;
+  photo_path: string | null;
+  performed_at: string;
+  data: Record<string, unknown>;
+  created_at: string;
+};
+
+export type LevelUp = {
+  id: string;
+  activity_id: string;
+  kind: "heaviest_weight" | "most_reps" | "fastest_pace" | "longest_distance";
+  label: string;
+  value: number;
+  previous: number | null;
+};
+
+export type SetRow = { exercise_id: string; set_number: number; reps: number; weight_kg: number };
+
+export type FeedItem = Activity & {
+  profile: Profile;
+  photo_url: string | null;
+  avatar_url: string | null;
+  sets: (SetRow & { exercise_name: string })[];
+  level_ups: LevelUp[];
+  reactions: { user_id: string; emoji: string }[];
+  comments: { id: string; user_id: string; body: string; created_at: string; author: string }[];
+};
+
+export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+export const REACTIONS = ["🔥", "💪", "👏", "😮", "❤️"] as const;

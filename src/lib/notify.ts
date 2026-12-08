@@ -1,0 +1,60 @@
+import "server-only";
+import * as webpush from "web-push";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+let configured = false;
+function configure() {
+  if (configured) return true;
+  const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const priv = process.env.VAPID_PRIVATE_KEY;
+  if (!pub || !priv) return false;
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:admin@example.com", pub, priv);
+  configured = true;
+  return true;
+}
+
+type Note = { userIds: string[]; actorId: string; activityId?: string; kind: string; body: string; url: string };
+
+/** Saves in-app notifications and sends a phone push to each recipient's subscribed devices. */
+export async function notify({ userIds, actorId, activityId, kind, body, url }: Note) {
+  const recipients = userIds.filter((id) => id !== actorId);
+  if (!recipients.length) return;
+  const admin = createAdminClient();
+  await admin.from("notifications").insert(
+    recipients.map((user_id) => ({ user_id, actor_id: actorId, activity_id: activityId ?? null, kind, body })),
+  );
+  if (!configure()) return;
+  const { data: subs } = await admin.from("push_subscriptions").select("*").in("user_id", recipients);
+  await Promise.all(
+    (subs ?? []).map(async (s) => {
+      try {
+        await webpush.sendNotification(
+          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+          JSON.stringify({ title: "Pulse", body, url }),
+        );
+      } catch (err: unknown) {
+        const code = (err as { statusCode?: number }).statusCode;
+        if (code === 404 || code === 410) await admin.from("push_subscriptions").delete().eq("endpoint", s.endpoint);
+      }
+    }),
+  );
+}
+
+/** Followers who turned on the bell for this person. */
+export async function notifyFollowers(actorId: string, actorName: string, activityId: string, body: string) {
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("follows")
+    .select("follower_id")
+    .eq("followee_id", actorId)
+    .eq("status", "accepted")
+    .eq("notify", true);
+  await notify({
+    userIds: (data ?? []).map((r) => r.follower_id),
+    actorId,
+    activityId,
+    kind: "activity",
+    body: `${actorName} ${body}`,
+    url: `/activity/${activityId}`,
+  });
+}
