@@ -23,7 +23,7 @@ You'll create four free accounts and copy a few keys between them. Keep a notes 
 ### 1. Supabase (accounts, data and photos)
 
 1. Go to [supabase.com](https://supabase.com), sign up and click **New project**. Pick any name and a strong database password. Choose the region closest to you.
-2. When it's ready, open **SQL Editor** in the left menu, click **New query**, paste everything from [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql), and click **Run**. You should see "Success".
+2. When it's ready, open **SQL Editor** in the left menu, click **New query**, paste everything from [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql), and click **Run**. You should see "Success". Then click **New query** again, paste everything from [`supabase/migrations/0002_grants.sql`](supabase/migrations/0002_grants.sql), and click **Run** (this lets the app read and save its data).
 3. Now copy three values **out of** Supabase into your notes file. You don't paste anything back into Supabase: these go into Vercel in step 4.
    - Click **Connect** at the top of the page and copy the **Project URL** (it looks like `https://abcdefgh.supabase.co`) → this is `NEXT_PUBLIC_SUPABASE_URL`
    - Go to **Project Settings → API Keys**. Copy the **publishable** key (starts with `sb_publishable_`) → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
