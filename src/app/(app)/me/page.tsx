@@ -45,6 +45,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         <section className="space-y-2">
           <h2 className="font-display text-[18px] font-bold">Notifications</h2>
           <PushToggle vapidKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
+          <a href="/reset-password" className="block pt-2 text-[14px] font-semibold text-mute">Change password</a>
         </section>
 
         <section className="space-y-4">

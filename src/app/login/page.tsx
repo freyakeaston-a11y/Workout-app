@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [mode, setMode] = useState<"in" | "up">("in");
+  const [mode, setMode] = useState<"in" | "up" | "forgot">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -18,7 +18,12 @@ export default function LoginPage() {
     setBusy(true);
     setMsg(null);
     const supabase = createClient();
-    if (mode === "in") {
+    if (mode === "forgot") {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+      });
+      setMsg(error ? error.message : "If that email has an account, a reset link is on its way. Check your inbox and spam.");
+    } else if (mode === "in") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setMsg(error.message);
       else router.replace("/");
@@ -64,6 +69,7 @@ export default function LoginPage() {
           </>
         )}
         <input className="field" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+        {mode !== "forgot" && (
         <input
           className="field"
           type="password"
@@ -74,14 +80,20 @@ export default function LoginPage() {
           minLength={6}
           autoComplete={mode === "in" ? "current-password" : "new-password"}
         />
+        )}
         {msg && <p className="rounded-xl bg-raised px-4 py-3 text-[14px] text-ink/90">{msg}</p>}
         <button className="btn btn-primary w-full" disabled={busy}>
-          {busy ? "One sec…" : mode === "in" ? "Sign in" : "Create account"}
+          {busy ? "One sec…" : mode === "in" ? "Sign in" : mode === "up" ? "Create account" : "Send reset link"}
         </button>
       </form>
 
-      <button type="button" onClick={() => setMode(mode === "in" ? "up" : "in")} className="mt-6 text-center text-[15px] text-mute">
-        {mode === "in" ? "New here? Create an account" : "Already have an account? Sign in"}
+      {mode === "in" && (
+        <button type="button" onClick={() => { setMode("forgot"); setMsg(null); }} className="mt-4 text-center text-[15px] text-mute">
+          Forgot your password?
+        </button>
+      )}
+      <button type="button" onClick={() => { setMode(mode === "in" ? "up" : "in"); setMsg(null); }} className="mt-4 text-center text-[15px] text-mute">
+        {mode === "in" ? "New here? Create an account" : "Back to sign in"}
       </button>
     </main>
   );
