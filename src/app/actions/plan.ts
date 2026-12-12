@@ -1,17 +1,22 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/supabase/server";
+import { ensureProfile } from "@/lib/profile";
 
-export async function createTemplate(name: string) {
+export async function createTemplate(name: string): Promise<{ id: string } | { error: string }> {
   const { supabase, user } = await requireUser();
+  await ensureProfile(user.id, user.email, user.user_metadata ?? {}).catch(() => {});
   const { data, error } = await supabase
     .from("workout_templates")
     .insert({ user_id: user.id, name: name.trim().slice(0, 40) || "Workout" })
     .select("id")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error(error);
+    return { error: /does not exist|schema cache|Could not find the table/i.test(error.message) ? "The database isn't set up yet: run the SQL file in Supabase." : `Couldn't create it: ${error.message}` };
+  }
   revalidatePath("/log");
-  return data.id as string;
+  return { id: data.id as string };
 }
 
 export async function renameTemplate(id: string, name: string, color: string) {

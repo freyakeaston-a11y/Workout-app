@@ -8,6 +8,7 @@ export function NewTemplateButton() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
   if (!open) {
     return (
@@ -23,13 +24,15 @@ export function NewTemplateButton() {
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const id = await createTemplate(name);
-          router.push(`/log/templates/${id}`);
+          const r = await createTemplate(name);
+          if ("error" in r) return setError(r.error);
+          router.push(`/log/templates/${r.id}`);
         });
       }}
     >
       <input autoFocus className="field" placeholder="Arms, Legs, Push…" value={name} onChange={(e) => setName(e.target.value)} />
       <button className="btn btn-primary min-h-10 text-[14px]" disabled={!name.trim() || pending}>Create</button>
+      {error && <p className="text-[12px] text-danger">{error}</p>}
     </form>
   );
 }

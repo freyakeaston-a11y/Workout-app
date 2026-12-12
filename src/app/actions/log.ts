@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/supabase/server";
 import { enduranceLevelUps, workoutLevelUps } from "@/lib/levelups";
 import { notifyFollowers } from "@/lib/notify";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { ensureProfile } from "@/lib/profile";
 import type { MealData, RunData, SwimData } from "@/lib/types";
 
 type Saved = { id: string; levelUps: string[] } | { error: string };
@@ -27,17 +27,6 @@ async function safe(fn: () => Promise<{ id: string; levelUps: string[] }>): Prom
   }
 }
 
-/** Accounts made before the database was set up have no profile row; create it so posts can be saved. */
-async function ensureProfile(userId: string, email: string | undefined, meta: Record<string, unknown>) {
-  const admin = createAdminClient();
-  const { data, error } = await admin.from("profiles").select("id").eq("id", userId).maybeSingle();
-  if (error) throw error;
-  if (data) return;
-  const base = String(meta.username || email?.split("@")[0] || "user").toLowerCase().replace(/[^a-z0-9_.]/g, "").padEnd(3, "0").slice(0, 18);
-  const username = `${base}${Math.floor(Math.random() * 900 + 100)}`;
-  const { error: insErr } = await admin.from("profiles").insert({ id: userId, username, display_name: String(meta.display_name || base) });
-  if (insErr) throw insErr;
-}
 
 type Common = { title: string; notes?: string; is_private: boolean; performed_at?: string; photo_path?: string | null };
 
