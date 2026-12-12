@@ -14,8 +14,9 @@ export default async function FriendsPage({ searchParams }: { searchParams: Prom
   const { q } = await searchParams;
   const { supabase, user } = await requireUser();
   const { data: follows } = await supabase.from("follows").select("*").or(`follower_id.eq.${user.id},followee_id.eq.${user.id}`);
-  const term = q?.trim().replace(/[%,()]/g, "") ?? "";
-  const { data: results } = term
+  // People often type a friend's email: match on the part before the @ (usernames start as that).
+  const term = (q?.trim().replace(/^@/, "").split("@")[0] ?? "").replace(/[%,()*\\]/g, "");
+  const { data: results, error: searchError } = term
     ? await supabase.from("profiles").select("id, username, display_name, avatar_path").or(`username.ilike.%${term}%,display_name.ilike.%${term}%`).neq("id", user.id).limit(15)
     : { data: [] };
 
@@ -65,7 +66,7 @@ export default async function FriendsPage({ searchParams }: { searchParams: Prom
 
         {term && (
           <section className="card px-4 py-2">
-            {(results ?? []).length === 0 ? <p className="py-3 text-[15px] text-mute">No one found. Invite them below.</p> : (
+            {searchError ? <p className="py-3 text-[15px] text-red-400">Search failed: {searchError.message}</p> : (results ?? []).length === 0 ? <p className="py-3 text-[15px] text-mute">No one found. Try their username or name, or invite them below.</p> : (
               <ul className="divide-y divide-line">
                 {(results ?? []).map((p) => <Row key={p.id} id={p.id}><FollowButton username={p.username} state={stateOf(p.id)} /></Row>)}
               </ul>
