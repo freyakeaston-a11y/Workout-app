@@ -70,6 +70,7 @@ export function MealForm({ initialSlot }: { initialSlot: MealSlot }) {
               fat_g: Number(m.fat_g) || 0,
               estimated,
             });
+            if ("error" in r) return setError(r.error);
             router.push(`/activity/${r.id}`);
           } catch (err) {
             setError((err as Error).message);

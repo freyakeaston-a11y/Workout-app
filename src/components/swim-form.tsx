@@ -34,6 +34,7 @@ export function SwimForm() {
         start(async () => {
           try {
             const r = await saveSwim({ title, notes, is_private: isPrivate, performed_at: new Date(when).toISOString(), pool_length_m: poolM, lengths: n, duration_s: seconds });
+            if ("error" in r) return setError(r.error);
             router.push(`/activity/${r.id}`);
           } catch (err) {
             setError((err as Error).message);

@@ -3,7 +3,41 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/supabase/server";
 import { enduranceLevelUps, workoutLevelUps } from "@/lib/levelups";
 import { notifyFollowers } from "@/lib/notify";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { MealData, RunData, SwimData } from "@/lib/types";
+
+type Saved = { id: string; levelUps: string[] } | { error: string };
+
+/** Turns database errors into something a person can act on, instead of Next's hidden production error. */
+function friendly(err: unknown) {
+  const m = (err as Error)?.message ?? String(err);
+  if (/relation .* does not exist|schema cache|Could not find the table/i.test(m))
+    return "The database isn't set up yet. In Supabase, open SQL Editor, paste supabase/migrations/0001_init.sql and click Run.";
+  if (/Invalid API key|JWT|apikey/i.test(m)) return "The Supabase keys in Vercel look wrong. Check the publishable and secret keys.";
+  if (/row-level security/i.test(m)) return "Saving was blocked by a permission rule. Try signing out and back in.";
+  return `Couldn't save: ${m}`;
+}
+
+async function safe(fn: () => Promise<{ id: string; levelUps: string[] }>): Promise<Saved> {
+  try {
+    return await fn();
+  } catch (err) {
+    console.error(err);
+    return { error: friendly(err) };
+  }
+}
+
+/** Accounts made before the database was set up have no profile row; create it so posts can be saved. */
+async function ensureProfile(userId: string, email: string | undefined, meta: Record<string, unknown>) {
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("profiles").select("id").eq("id", userId).maybeSingle();
+  if (error) throw error;
+  if (data) return;
+  const base = String(meta.username || email?.split("@")[0] || "user").toLowerCase().replace(/[^a-z0-9_.]/g, "").padEnd(3, "0").slice(0, 18);
+  const username = `${base}${Math.floor(Math.random() * 900 + 100)}`;
+  const { error: insErr } = await admin.from("profiles").insert({ id: userId, username, display_name: String(meta.display_name || base) });
+  if (insErr) throw insErr;
+}
 
 type Common = { title: string; notes?: string; is_private: boolean; performed_at?: string; photo_path?: string | null };
 
@@ -14,6 +48,7 @@ async function myName(userId: string, supabase: Awaited<ReturnType<typeof requir
 
 async function insertActivity(type: string, common: Common, data: object) {
   const { supabase, user } = await requireUser();
+  await ensureProfile(user.id, user.email, user.user_metadata ?? {});
   const photo = common.photo_path && common.photo_path.startsWith(`${user.id}/`) ? common.photo_path : null;
   const { data: row, error } = await supabase
     .from("activities")
@@ -51,7 +86,7 @@ async function finish(
   return { id: ctx.id, levelUps: levelUps.map((l) => l.label) };
 }
 
-export async function saveWorkout(input: Common & {
+async function saveWorkoutImpl(input: Common & {
   template_id?: string | null;
   duration_min?: number;
   exercises: { exercise_id: string; name: string; sets: { reps: number; weight_kg: number }[] }[];
@@ -79,7 +114,7 @@ export async function saveWorkout(input: Common & {
   return finish(ctx, input.is_private, `finished ${input.title}`, ups);
 }
 
-export async function saveRun(input: Common & RunData) {
+async function saveRunImpl(input: Common & RunData) {
   const data: RunData = {
     distance_km: Math.max(0, input.distance_km),
     duration_s: Math.max(0, Math.round(input.duration_s)),
@@ -91,7 +126,7 @@ export async function saveRun(input: Common & RunData) {
   return finish(ctx, input.is_private, `ran ${data.distance_km.toFixed(2)} km`, ups);
 }
 
-export async function saveSwim(input: Common & SwimData) {
+async function saveSwimImpl(input: Common & SwimData) {
   const data: SwimData = {
     duration_s: Math.max(0, Math.round(input.duration_s)),
     pool_length_m: Math.max(1, input.pool_length_m),
@@ -103,7 +138,7 @@ export async function saveSwim(input: Common & SwimData) {
   return finish(ctx, input.is_private, `swam ${Math.round(km * 1000)} m`, ups);
 }
 
-export async function saveMeal(input: Common & MealData) {
+async function saveMealImpl(input: Common & MealData) {
   const n = (v: number) => Math.max(0, Math.round(v || 0));
   const data: MealData = {
     meal: input.meal,
@@ -130,4 +165,17 @@ export async function setActivityPrivate(id: string, isPrivate: boolean) {
   await supabase.from("activities").update({ is_private: isPrivate }).eq("id", id).eq("user_id", user.id);
   revalidatePath("/");
   revalidatePath(`/activity/${id}`);
+}
+
+export async function saveWorkout(input: Parameters<typeof saveWorkoutImpl>[0]) {
+  return safe(() => saveWorkoutImpl(input));
+}
+export async function saveRun(input: Parameters<typeof saveRunImpl>[0]) {
+  return safe(() => saveRunImpl(input));
+}
+export async function saveSwim(input: Parameters<typeof saveSwimImpl>[0]) {
+  return safe(() => saveSwimImpl(input));
+}
+export async function saveMeal(input: Parameters<typeof saveMealImpl>[0]) {
+  return safe(() => saveMealImpl(input));
 }

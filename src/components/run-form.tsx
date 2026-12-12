@@ -51,6 +51,7 @@ export function RunForm() {
               splits_s: splitSecs.filter((s) => !isNaN(s)),
               route_note: route,
             });
+            if ("error" in r) return setError(r.error);
             router.push(`/activity/${r.id}`);
           } catch (err) {
             setError((err as Error).message);

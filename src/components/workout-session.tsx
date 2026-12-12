@@ -178,6 +178,7 @@ export function WorkoutSession({ title, templateId, initial }: { title: string; 
                 duration_min: Math.round((Date.now() - started) / 60000),
                 exercises: payload,
               });
+              if ("error" in r) return setError(r.error);
               setResult(r);
             } catch (err) {
               setError((err as Error).message);
