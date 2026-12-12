@@ -93,6 +93,9 @@ export function appUrl() {
 /** Starts sign-in. Returns the athletedata sign-in page to send the person to, or null if already connected. */
 export async function startConnect(userId: string) {
   const provider = new AthletedataAuth(userId);
+  // A sign-in started with an old app address registered the wrong return link; start fresh.
+  const info = (await loadState(userId)).client_info as { redirect_uris?: string[] } | undefined;
+  if (info && !info.redirect_uris?.includes(provider.redirectUrl)) await provider.invalidateCredentials("all");
   const result = await auth(provider, { serverUrl: ATHLETEDATA_URL });
   return result === "REDIRECT" ? provider.authorizationUrl : null;
 }
