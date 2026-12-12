@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -12,6 +12,10 @@ export default function LoginPage() {
   const [username, setUsername] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("link") === "expired")
+      setMsg("That email link didn't work. Links only work once, and must be opened in the same browser you asked from. Try again below.");
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

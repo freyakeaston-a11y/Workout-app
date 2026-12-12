@@ -22,7 +22,7 @@ export default function ResetPasswordPage() {
           setBusy(true);
           const { error } = await createClient().auth.updateUser({ password });
           setBusy(false);
-          if (error) setMsg(error.message.includes("session") ? "This link has expired. Ask for a new one from the sign-in page." : error.message);
+          if (error) setMsg(/session/i.test(error.message) ? "This link didn't sign you in. Open the reset link on the same phone and browser where you asked for it, or ask for a new one." : error.message);
           else router.replace("/");
         }}
       >

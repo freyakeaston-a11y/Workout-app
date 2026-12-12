@@ -30,6 +30,8 @@ You'll create four free accounts and copy a few keys between them. Keep a notes 
    - On the same page, copy the **secret** key (starts with `sb_secret_`; click to reveal it, or create one if there isn't one) → `SUPABASE_SERVICE_ROLE_KEY`. Keep this one secret.
    - If you see a **Legacy** tab with `anon` and `service_role` keys instead, those work too: `anon` → `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `service_role` → `SUPABASE_SERVICE_ROLE_KEY`.
 4. Optional but easier: **Authentication → Sign In / Providers → Email**, turn off **Confirm email** so people can sign in straight away.
+5. So password reset emails work on any phone or browser: **Authentication → Emails → Reset Password**, and replace the link in the message with:
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`
 
 ### 2. Anthropic (food macro estimates)
 
