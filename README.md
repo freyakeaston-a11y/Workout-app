@@ -51,7 +51,7 @@ Also make up a long random password for `CRON_SECRET`.
 
 1. Go to [vercel.com](https://vercel.com) and sign up with your GitHub account.
 2. Click **Add New → Project**, pick the **workout-app** repository and click **Import**.
-3. Open **Environment Variables** and add every key from your notes (the full list is in [`.env.example`](.env.example)). For `NEXT_PUBLIC_APP_URL`, put a placeholder for now.
+3. Open **Environment Variables** and add every key from your notes (the full list is in [`.env.example`](.env.example)). For `NEXT_PUBLIC_APP_URL`, leave it out for now (the app uses its Vercel address automatically).
 4. Click **Deploy**. When it finishes, copy your app's address (like `https://workout-app-xyz.vercel.app`).
 5. Go to **Settings → Environment Variables**, set `NEXT_PUBLIC_APP_URL` to that address, then **Deployments → ⋯ → Redeploy**.
 6. Back in Supabase, **Authentication → URL Configuration**: set **Site URL** to the same address.

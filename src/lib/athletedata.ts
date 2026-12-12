@@ -84,7 +84,10 @@ export class AthletedataAuth implements OAuthClientProvider {
 export function appUrl() {
   // Vercel sets VERCEL_PROJECT_PRODUCTION_URL itself, so this works even if NEXT_PUBLIC_APP_URL was never added.
   const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  return (process.env.NEXT_PUBLIC_APP_URL || (vercel ? `https://${vercel}` : "http://localhost:3000")).replace(/\/$/, "");
+  // Ignore a placeholder left in from setup (e.g. https://example.com).
+  const set = process.env.NEXT_PUBLIC_APP_URL;
+  const configured = set && !/example\.(com|org|net)|localhost/.test(set) ? set : "";
+  return (configured || (vercel ? `https://${vercel}` : "http://localhost:3000")).replace(/\/$/, "");
 }
 
 /** Starts sign-in. Returns the athletedata sign-in page to send the person to, or null if already connected. */
