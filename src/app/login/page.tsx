@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { createClient as createSupabase } from "@supabase/supabase-js";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -13,7 +14,9 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("link") === "expired")
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("reset") === "done") setMsg("Password changed. Sign in with your new password.");
+    else if (q.get("link") === "expired")
       setMsg("That email link didn't work. Links only work once, and must be opened in the same browser you asked from. Try again below.");
   }, []);
 
@@ -23,9 +26,12 @@ export default function LoginPage() {
     setMsg(null);
     const supabase = createClient();
     if (mode === "forgot") {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+      // Implicit flow: the reset link carries its own sign-in token, so it works
+      // even if it's opened in a different browser, phone or email app.
+      const implicit = createSupabase(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+        auth: { flowType: "implicit", persistSession: false, autoRefreshToken: false },
       });
+      const { error } = await implicit.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
       setMsg(error ? error.message : "If that email has an account, a reset link is on its way. Check your inbox and spam.");
     } else if (mode === "in") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
