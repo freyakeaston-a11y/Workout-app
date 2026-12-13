@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/page-header";
 import { MealForm } from "@/components/meal-form";
 import { viewerClock } from "@/lib/time";
+import { requireUser } from "@/lib/supabase/server";
 import type { MealSlot } from "@/lib/types";
 
 const SLOTS = ["breakfast", "lunch", "dinner", "snack"];
@@ -9,12 +10,13 @@ const HOUR: Record<string, string> = { breakfast: "08:00", lunch: "13:00", dinne
 export default async function MealPage({ searchParams }: { searchParams: Promise<{ slot?: string; day?: string }> }) {
   const { slot, day } = await searchParams;
   const s = (SLOTS.includes(slot ?? "") ? slot : "lunch") as MealSlot;
-  const { todayKey } = await viewerClock();
-  const pastDay = day && /^\d{4}-\d{2}-\d{2}$/.test(day) && day < todayKey ? day : null;
+  const [{ todayKey }, { supabase, user }] = await Promise.all([viewerClock(), requireUser()]);
+  const { data: saved } = await supabase.from("saved_meals").select("id, name, kcal, protein_g, carbs_g, fat_g").eq("user_id", user.id).order("name");
+  const otherDay = day && /^\d{4}-\d{2}-\d{2}$/.test(day) && day !== todayKey ? day : null;
   return (
     <div>
       <PageHeader title="Log food" back={day ? `/food?day=${day}` : "/food"} />
-      <MealForm initialSlot={s} initialWhen={pastDay ? `${pastDay}T${HOUR[s]}` : undefined} returnTo={day ? `/food?day=${day}` : "/food"} />
+      <MealForm initialSlot={s} initialWhen={otherDay ? `${otherDay}T${HOUR[s]}` : undefined} saved={saved ?? []} returnTo={day ? `/food?day=${day}` : "/food"} />
     </div>
   );
 }

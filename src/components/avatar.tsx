@@ -1,6 +1,6 @@
 import { initials } from "@/lib/format";
 
-const tints = ["#c8f65d", "#ff7a45", "#4cc9f0", "#f7c948", "#b69cff", "#ff8fb1"];
+const tints = ["#5b7cff", "#ff7a45", "#2dd4bf", "#ffc24b", "#b69cff", "#ff8fb1"];
 
 export function Avatar({ name, url, size = 40, seed }: { name: string; url?: string | null; size?: number; seed?: string }) {
   const key = (seed ?? name).split("").reduce((a, c) => a + c.charCodeAt(0), 0);

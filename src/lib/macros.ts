@@ -105,7 +105,7 @@ export async function loadDay(client: SupabaseClient, userId: string, day: strin
 /** Posts "hit my macros" to the feed the first time a complete day lands on target. */
 export async function maybePostDay(client: SupabaseClient, userId: string, day: string, offset: number) {
   const v = await loadDay(client, userId, day, offset);
-  if (!v.hit || v.posted) return v;
+  if (!v.hit || v.posted || day > dayKeyOf(new Date(), offset)) return v;
   const data: MacrosDayData = { day, totals: v.totals, targets: v.targets, skipped: v.skipped };
   const { start } = dayRange(day, offset);
   const { data: row } = await client
@@ -188,4 +188,7 @@ export async function housekeeping(userId: string, offset: number) {
   const admin = createAdminClient();
   await admin.from("profiles").update({ tz_offset: offset }).eq("id", userId).neq("tz_offset", offset);
   await maybePostLastWeek(userId, offset);
+  // Days planned ahead post the morning after.
+  const today = dayKeyOf(new Date(), offset);
+  await maybePostDay(admin, userId, addDays(today, -1), offset).catch(() => null);
 }

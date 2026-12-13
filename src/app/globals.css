@@ -1,20 +1,20 @@
 @import "tailwindcss";
 
 @theme {
-  /* Crisp dark: true black, hairline borders, tight corners. */
-  --color-bg: #000000;
-  --color-card: #0c0c0e;
-  --color-raised: #161619;
-  --color-line: #222226;
-  --color-ink: #fafafa;
-  --color-mute: #9a9aa2;
-  --color-accent: #c8f65d;
-  --color-accent-ink: #11140a;
-  --color-lift: #c8f65d;
+  /* Midnight: deep navy, crisp electric-blue accent, hairlines, tight corners. */
+  --color-bg: #060912;
+  --color-card: #0d1322;
+  --color-raised: #161e33;
+  --color-line: #1f2a44;
+  --color-ink: #f2f5fc;
+  --color-mute: #8792ab;
+  --color-accent: #5b7cff;
+  --color-accent-ink: #ffffff;
+  --color-lift: #5b7cff;
   --color-run: #ff7a45;
-  --color-swim: #4cc9f0;
-  --color-meal: #f7c948;
-  --color-danger: #ff5d5d;
+  --color-swim: #2dd4bf;
+  --color-meal: #ffc24b;
+  --color-danger: #ff5d6c;
   --radius-lg: 8px;
   --radius-xl: 10px;
   --radius-2xl: 12px;
@@ -65,7 +65,7 @@ select {
   border-color: var(--color-ink);
 }
 .field::placeholder {
-  color: #5f5f66;
+  color: #56627c;
 }
 
 .btn {

@@ -8,7 +8,12 @@ export async function loadFeed(
   supabase: SupabaseClient,
   opts: { userId?: string; activityId?: string; since?: string; limit?: number } = {},
 ): Promise<FeedItem[]> {
-  let q = supabase.from("activities").select("*").order("performed_at", { ascending: false }).limit(opts.limit ?? 40);
+  let q = supabase
+    .from("activities")
+    .select("*")
+    .lte("performed_at", new Date(Date.now() + 5 * 60000).toISOString()) // planned meals appear once their time comes
+    .order("performed_at", { ascending: false })
+    .limit(opts.limit ?? 40);
   if (opts.userId) q = q.eq("user_id", opts.userId);
   if (opts.activityId) q = q.eq("id", opts.activityId);
   if (opts.since) q = q.gte("performed_at", opts.since);

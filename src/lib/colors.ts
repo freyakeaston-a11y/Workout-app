@@ -1,8 +1,8 @@
 export const TEMPLATE_COLORS: Record<string, string> = {
-  lime: "#c8f65d",
+  lime: "#5b7cff",
   orange: "#ff7a45",
-  aqua: "#4cc9f0",
-  amber: "#f7c948",
+  aqua: "#2dd4bf",
+  amber: "#ffc24b",
   violet: "#b69cff",
   pink: "#ff8fb1",
 };

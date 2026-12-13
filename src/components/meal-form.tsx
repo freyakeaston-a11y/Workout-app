@@ -1,15 +1,18 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Sparkles } from "lucide-react";
+import { Bookmark, BookmarkPlus, Sparkles } from "lucide-react";
 import { saveMeal } from "@/app/actions/log";
+import { saveSavedMeal } from "@/app/actions/food";
 import { estimateMacros } from "@/app/actions/macros";
 import { PhotoPicker, PrivacyToggle, blobToBase64, localNow, shrinkImage, uploadPhoto, usePhoto } from "@/components/form-bits";
 import type { MealSlot } from "@/lib/types";
 
 const SLOTS: MealSlot[] = ["breakfast", "lunch", "dinner", "snack"];
 
-export function MealForm({ initialSlot, initialWhen, returnTo }: { initialSlot: MealSlot; initialWhen?: string; returnTo?: string }) {
+type Saved = { id: string; name: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number };
+
+export function MealForm({ initialSlot, initialWhen, returnTo, saved = [] }: { initialSlot: MealSlot; initialWhen?: string; returnTo?: string; saved?: Saved[] }) {
   const router = useRouter();
   const [slot, setSlot] = useState<MealSlot>(initialSlot);
   const [title, setTitle] = useState("");
@@ -19,6 +22,8 @@ export function MealForm({ initialSlot, initialWhen, returnTo }: { initialSlot: 
   const [estimateNote, setEstimateNote] = useState<string | null>(null);
   const [when, setWhen] = useState(() => initialWhen ?? localNow());
   const [isPrivate, setPrivate] = useState(false);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [keep, setKeep] = useState(false);
   const photo = usePhoto();
   const [estimating, startEstimate] = useTransition();
   const [pending, start] = useTransition();
@@ -27,6 +32,18 @@ export function MealForm({ initialSlot, initialWhen, returnTo }: { initialSlot: 
   const setField = (k: keyof typeof m, v: string) => {
     setM({ ...m, [k]: v });
     setEstimated(false);
+  };
+
+  const pick = (s: Saved) => {
+    if (picked === s.id) {
+      setPicked(null);
+      return;
+    }
+    setPicked(s.id);
+    setTitle(s.name);
+    setM({ kcal: String(s.kcal), protein_g: String(s.protein_g), carbs_g: String(s.carbs_g), fat_g: String(s.fat_g) });
+    setEstimated(false);
+    setKeep(false);
   };
 
   const estimate = () =>
@@ -71,6 +88,7 @@ export function MealForm({ initialSlot, initialWhen, returnTo }: { initialSlot: 
               estimated,
             });
             if ("error" in r) return setError(r.error);
+            if (keep && !picked) await saveSavedMeal({ name: title || slot, kcal: m.kcal, protein_g: m.protein_g, carbs_g: m.carbs_g, fat_g: m.fat_g });
             router.push(returnTo ?? `/activity/${r.id}`);
           } catch (err) {
             setError((err as Error).message);
@@ -84,6 +102,29 @@ export function MealForm({ initialSlot, initialWhen, returnTo }: { initialSlot: 
             {s}
           </button>
         ))}
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex items-center gap-1.5 text-[13px] font-semibold text-mute">
+          <Bookmark size={14} /> Your saved meals
+        </div>
+        {saved.length === 0 ? (
+          <p className="text-[13px] text-mute">None yet. Tick &quot;Save as a meal&quot; below, or add them on your profile.</p>
+        ) : (
+          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+            {saved.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => pick(s)}
+                className={`shrink-0 rounded-lg border px-3 py-2 text-left ${picked === s.id ? "border-accent bg-accent/15" : "border-line bg-card"}`}
+              >
+                <span className="block max-w-36 truncate text-[14px] font-semibold">{s.name}</span>
+                <span className="tabular block text-[12px] text-mute">{s.kcal} kcal · P {s.protein_g}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <PhotoPicker label={`Add a photo of your ${slot}`} preview={photo.preview} onPick={photo.pick} onClear={photo.clear} />
@@ -127,6 +168,11 @@ export function MealForm({ initialSlot, initialWhen, returnTo }: { initialSlot: 
         </label>
       </div>
 
+      {!picked && (
+        <button type="button" onClick={() => setKeep(!keep)} aria-pressed={keep} className={`flex h-11 w-full items-center gap-2 rounded-lg border px-3 text-[14px] font-semibold ${keep ? "border-accent text-ink" : "border-line text-mute"}`}>
+          <BookmarkPlus size={16} /> {keep ? "Will be saved to your meals" : "Save as a meal for next time"}
+        </button>
+      )}
       <PrivacyToggle value={isPrivate} onChange={setPrivate} />
       {error && <p className="rounded-xl bg-danger/15 px-4 py-3 text-[14px] text-danger">{error}</p>}
       <button className="btn btn-primary w-full text-[17px]" style={{ background: "var(--color-meal)" }} disabled={pending}>
