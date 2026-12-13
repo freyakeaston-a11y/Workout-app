@@ -153,7 +153,12 @@ export async function deleteActivity(id: string) {
   const { supabase, user } = await requireUser();
   const { data } = await supabase.from("activities").select("photo_path").eq("id", id).eq("user_id", user.id).single();
   await supabase.from("activities").delete().eq("id", id).eq("user_id", user.id);
-  if (data?.photo_path) await supabase.storage.from("photos").remove([data.photo_path]);
+  if (data?.photo_path) {
+    // A shared meal's copy can point at the same photo; keep it while any copy uses it.
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    const { count } = await createAdminClient().from("activities").select("id", { count: "exact", head: true }).eq("photo_path", data.photo_path);
+    if (!count) await supabase.storage.from("photos").remove([data.photo_path]);
+  }
   revalidatePath("/");
   revalidatePath("/food");
 }

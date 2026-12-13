@@ -100,3 +100,56 @@ export async function removeMeal(id: string, day: string) {
   if (isDay(day)) await maybePostDay(supabase, user.id, day, offset);
   refresh();
 }
+
+/**
+ * Shares a meal you logged: the same meal (same slot, time and macros) is added to each friend's day,
+ * and to their saved meals so they can reuse it. Their copy stays off the feed.
+ */
+export async function shareMeal(activityId: string, friendIds: string[]): Promise<{ ok: true; count: number } | { error: string }> {
+  const { supabase, user } = await requireUser();
+  const { data: meal } = await supabase.from("activities").select("*").eq("id", activityId).eq("user_id", user.id).eq("type", "meal").single();
+  if (!meal) return { error: "That meal isn't yours to share." };
+  const { areFriends } = await import("@/lib/friends");
+  const { createAdminClient } = await import("@/lib/supabase/admin");
+  const { notify } = await import("@/lib/notify");
+  const { dayKeyOf } = await import("@/lib/macros");
+  const admin = createAdminClient();
+  const d = meal.data as Record<string, unknown>;
+  const { data: me } = await supabase.from("profiles").select("display_name").eq("id", user.id).single();
+  let count = 0;
+  for (const fid of [...new Set(friendIds)].slice(0, 20)) {
+    if (fid === user.id || !(await areFriends(supabase, user.id, fid))) continue;
+    const { data: copy } = await admin
+      .from("activities")
+      .insert({
+        user_id: fid,
+        type: "meal",
+        title: meal.title,
+        notes: meal.notes,
+        is_private: true,
+        photo_path: meal.photo_path,
+        performed_at: meal.performed_at,
+        data: { ...d, shared_from: user.id, shared_activity_id: meal.id },
+      })
+      .select("id")
+      .single();
+    if (!copy) continue;
+    const { data: existing } = await admin.from("saved_meals").select("id").eq("user_id", fid).ilike("name", meal.title).limit(1);
+    if (!existing?.length) {
+      await admin.from("saved_meals").insert({ user_id: fid, name: meal.title, kcal: Number(d.kcal) || 0, protein_g: Number(d.protein_g) || 0, carbs_g: Number(d.carbs_g) || 0, fat_g: Number(d.fat_g) || 0 });
+    }
+    const { data: fp } = await admin.from("profiles").select("tz_offset").eq("id", fid).single();
+    await maybePostDay(admin, fid, dayKeyOf(meal.performed_at, fp?.tz_offset ?? 0), fp?.tz_offset ?? 0).catch(() => null);
+    await notify({
+      userIds: [fid],
+      actorId: user.id,
+      kind: "meal_share",
+      body: `${me?.display_name ?? "A friend"} added ${meal.title} to your ${String(d.meal ?? "meals")}`,
+      url: `/food?day=${dayKeyOf(meal.performed_at, fp?.tz_offset ?? 0)}`,
+      link: true,
+    }).catch(() => null);
+    count++;
+  }
+  revalidatePath(`/activity/${activityId}`);
+  return count ? { ok: true, count } : { error: "Couldn't share it. You can only share with friends." };
+}

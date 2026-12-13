@@ -1,9 +1,9 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bookmark, BookmarkPlus, Sparkles } from "lucide-react";
+import { Bookmark, BookmarkPlus, Check, Sparkles } from "lucide-react";
 import { saveMeal } from "@/app/actions/log";
-import { saveSavedMeal } from "@/app/actions/food";
+import { saveSavedMeal, shareMeal } from "@/app/actions/food";
 import { estimateMacros } from "@/app/actions/macros";
 import { PhotoPicker, PrivacyToggle, blobToBase64, localNow, shrinkImage, uploadPhoto, usePhoto } from "@/components/form-bits";
 import type { MealSlot } from "@/lib/types";
@@ -12,7 +12,7 @@ const SLOTS: MealSlot[] = ["breakfast", "lunch", "dinner", "snack"];
 
 type Saved = { id: string; name: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number };
 
-export function MealForm({ initialSlot, initialWhen, returnTo, saved = [] }: { initialSlot: MealSlot; initialWhen?: string; returnTo?: string; saved?: Saved[] }) {
+export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], friends = [] }: { initialSlot: MealSlot; initialWhen?: string; returnTo?: string; saved?: Saved[]; friends?: { id: string; display_name: string }[] }) {
   const router = useRouter();
   const [slot, setSlot] = useState<MealSlot>(initialSlot);
   const [title, setTitle] = useState("");
@@ -24,6 +24,7 @@ export function MealForm({ initialSlot, initialWhen, returnTo, saved = [] }: { i
   const [isPrivate, setPrivate] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
   const [keep, setKeep] = useState(false);
+  const [shareWith, setShareWith] = useState<string[]>([]);
   const photo = usePhoto();
   const [estimating, startEstimate] = useTransition();
   const [pending, start] = useTransition();
@@ -88,6 +89,7 @@ export function MealForm({ initialSlot, initialWhen, returnTo, saved = [] }: { i
               estimated,
             });
             if ("error" in r) return setError(r.error);
+            if (shareWith.length) await shareMeal(r.id, shareWith);
             if (keep && !picked) await saveSavedMeal({ name: title || slot, kcal: m.kcal, protein_g: m.protein_g, carbs_g: m.carbs_g, fat_g: m.fat_g });
             router.push(returnTo ?? `/activity/${r.id}`);
           } catch (err) {
@@ -172,6 +174,27 @@ export function MealForm({ initialSlot, initialWhen, returnTo, saved = [] }: { i
         <button type="button" onClick={() => setKeep(!keep)} aria-pressed={keep} className={`flex h-11 w-full items-center gap-2 rounded-lg border px-3 text-[14px] font-semibold ${keep ? "border-accent text-ink" : "border-line text-mute"}`}>
           <BookmarkPlus size={16} /> {keep ? "Will be saved to your meals" : "Save as a meal for next time"}
         </button>
+      )}
+      {friends.length > 0 && (
+        <div className="space-y-2">
+          <div className="text-[13px] font-semibold text-mute">Ate this with someone? Add it to their day too</div>
+          <div className="flex flex-wrap gap-2">
+            {friends.map((f) => {
+              const on = shareWith.includes(f.id);
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setShareWith((xs) => (on ? xs.filter((x) => x !== f.id) : [...xs, f.id]))}
+                  className={`flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold ${on ? "border-accent bg-accent/15 text-ink" : "border-line text-mute"}`}
+                >
+                  {on && <Check size={14} />} {f.display_name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       )}
       <PrivacyToggle value={isPrivate} onChange={setPrivate} />
       {error && <p className="rounded-xl bg-danger/15 px-4 py-3 text-[14px] text-danger">{error}</p>}
