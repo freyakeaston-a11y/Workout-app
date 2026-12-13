@@ -60,7 +60,7 @@ export async function addTemplateExercise(templateId: string, name: string, sets
 
 export async function updateTemplateExercise(id: string, templateId: string, sets: number, reps: number, weight: number | null) {
   const { supabase } = await requireUser();
-  await supabase.from("template_exercises").update({ target_sets: sets, target_reps: reps, target_weight_kg: weight }).eq("id", id);
+  await supabase.from("template_exercises").update({ target_sets: sets, target_reps: reps, target_weight_kg: weight, target_text: null }).eq("id", id);
   revalidatePath(`/log/templates/${templateId}`);
 }
 
@@ -114,4 +114,11 @@ export async function saveHealthManual(day: string, input: { sleep_minutes: numb
   revalidatePath("/health");
   revalidatePath("/me");
   revalidatePath("/");
+}
+
+export async function setMuscleGroup(id: string, group: string) {
+  const { supabase, user } = await requireUser();
+  await supabase.from("exercises").update({ muscle_group: group }).eq("id", id).eq("user_id", user.id);
+  revalidatePath(`/exercise/${id}`);
+  revalidatePath("/progress");
 }

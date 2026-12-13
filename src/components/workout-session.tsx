@@ -1,34 +1,39 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Plus, Target, TrendingUp, X } from "lucide-react";
+import { Check, Plus, Target, TrendingUp } from "lucide-react";
 import { saveWorkout } from "@/app/actions/log";
 import { ensureExercise } from "@/app/actions/plan";
 import { PrivacyToggle } from "@/components/form-bits";
-import { duration, kg, timeAgo } from "@/lib/format";
 import { Confetti } from "@/components/confetti";
+import { duration, kg } from "@/lib/format";
 import type { LastTime, Suggestion } from "@/lib/suggest";
 import type { Feel } from "@/lib/types";
 
-const FEELS: { value: Feel; label: string }[] = [
-  { value: "easy", label: "Easy" },
-  { value: "doable", label: "Doable" },
-  { value: "hard", label: "Hard" },
+const FEELS: { value: Feel; label: string; glyph: string; hint: string }[] = [
+  { value: "easy", label: "Easy", glyph: "▲", hint: "Had plenty left" },
+  { value: "doable", label: "Doable", glyph: "●", hint: "About right" },
+  { value: "hard", label: "Hard", glyph: "▼", hint: "Struggled" },
 ];
 
 type SetInput = { reps: string; weight: string; done: boolean };
 export type SessionExercise = {
   exercise_id: string;
   name: string;
+  target: string | null;
+  ref: string | null;
   goal: { weight: number | null; reps: number | null } | null;
   last: LastTime | null;
-  targetReps: number | null;
   suggestion: Suggestion | null;
   feel?: Feel | null;
   sets: SetInput[];
 };
 
-export function WorkoutSession({ title, templateId, initial }: { title: string; templateId: string | null; initial: SessionExercise[] }) {
+const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const setsSummary = (sets: { reps: number; weight: number }[]) => sets.map((s) => `${s.weight > 0 ? `${s.weight}kg` : "–"} × ${s.reps}`).join(" · ");
+
+export function WorkoutSession({ title, templateId, initial, days }: { title: string; templateId: string | null; initial: SessionExercise[]; days: { id: string; name: string; eyebrow: string | null }[] }) {
   const router = useRouter();
   const [exercises, setExercises] = useState(initial);
   const [name, setName] = useState(title);
@@ -46,15 +51,8 @@ export function WorkoutSession({ title, templateId, initial }: { title: string; 
     return () => clearInterval(t);
   }, []);
 
-  const update = (ei: number, si: number, patch: Partial<SetInput>) =>
-    setExercises((xs) => xs.map((x, i) => (i !== ei ? x : { ...x, sets: x.sets.map((s, j) => (j === si ? { ...s, ...patch } : s)) })));
-
-  const addSet = (ei: number) =>
-    setExercises((xs) => xs.map((x, i) => (i !== ei ? x : { ...x, sets: [...x.sets, { ...(x.sets.at(-1) ?? { reps: "10", weight: "" }), done: false }] })));
-
-  const removeSet = (ei: number, si: number) => setExercises((xs) => xs.map((x, i) => (i !== ei ? x : { ...x, sets: x.sets.filter((_, j) => j !== si) })));
-
-  const doneSets = exercises.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
+  const patchEx = (ei: number, fn: (x: SessionExercise) => SessionExercise) => setExercises((xs) => xs.map((x, i) => (i === ei ? fn(x) : x)));
+  const update = (ei: number, si: number, patch: Partial<SetInput>) => patchEx(ei, (x) => ({ ...x, sets: x.sets.map((s, j) => (j === si ? { ...s, ...patch } : s)) }));
 
   if (result) {
     return (
@@ -63,11 +61,11 @@ export function WorkoutSession({ title, templateId, initial }: { title: string; 
         <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-accent text-accent-ink">
           <Check size={40} strokeWidth={3} />
         </div>
-        <h2 className="font-display text-[28px] font-bold">Nice work</h2>
+        <h2 className="font-display text-[28px] font-bold">Session saved</h2>
         {result.levelUps.length > 0 ? (
           <ul className="space-y-2 text-left">
             {result.levelUps.map((l) => (
-              <li key={l} className="flex items-center gap-2 rounded-2xl bg-accent/12 px-4 py-3 font-medium text-accent">
+              <li key={l} className="flex items-center gap-2 rounded-lg bg-accent/12 px-4 py-3 font-medium text-accent">
                 <TrendingUp size={18} /> {l}
               </li>
             ))}
@@ -76,99 +74,164 @@ export function WorkoutSession({ title, templateId, initial }: { title: string; 
           <p className="text-mute">Logged and shared{isPrivate ? " (only you can see it)" : " with your friends"}.</p>
         )}
         <button className="btn btn-primary w-full" onClick={() => router.push(`/activity/${result.id}`)}>See post</button>
+        <Link href="/progress" className="btn btn-ghost w-full">See progress</Link>
       </div>
     );
   }
 
+  const save = () =>
+    start(async () => {
+      setError(null);
+      // A set counts if it has numbers, or was ticked done (then last time's numbers fill any blanks).
+      const payload = exercises
+        .map((e) => ({
+          exercise_id: e.exercise_id,
+          name: e.name,
+          feel: e.feel ?? null,
+          sets: e.sets
+            .map((s, i) => {
+              const prev = e.last?.sets[Math.min(i, (e.last?.sets.length ?? 1) - 1)];
+              const weight = s.weight.trim() || (s.done && prev ? String(prev.weight) : "");
+              const reps = s.reps.trim() || (s.done && prev ? String(prev.reps) : "");
+              return { reps: Number(reps) || 0, weight_kg: Number(weight.replace(",", ".")) || 0 };
+            })
+            .filter((s) => s.reps > 0),
+        }))
+        .filter((e) => e.sets.length);
+      if (!payload.length) return setError("Nothing to save yet. Add a weight or reps first.");
+      try {
+        const r = await saveWorkout({
+          title: name || title,
+          notes,
+          is_private: isPrivate,
+          template_id: templateId,
+          duration_min: Math.round((Date.now() - started) / 60000),
+          exercises: payload,
+        });
+        if ("error" in r) return setError(r.error);
+        setResult(r);
+      } catch (err) {
+        setError((err as Error).message);
+      }
+    });
+
   return (
-    <div className="space-y-4 px-4 pb-6">
-      <div className="card flex items-center justify-between px-4 py-3">
-        <div>
-          <div className="text-[11px] text-mute">Time</div>
-          <div className="font-display tabular text-[24px] font-bold">{duration((now - started) / 1000)}</div>
+    <div className="space-y-3 px-4 pb-6">
+      {days.length > 1 && (
+        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          {days.map((d) => (
+            <button
+              key={d.id}
+              onClick={() => d.id !== templateId && router.replace(`/log/workout?template=${d.id}`)}
+              aria-pressed={d.id === templateId}
+              className={`shrink-0 rounded-lg border px-3 py-2 text-left text-[13px] font-semibold ${d.id === templateId ? "border-accent bg-accent text-accent-ink" : "border-line bg-card text-mute"}`}
+            >
+              {d.eyebrow && <span className="block text-[11px] font-normal opacity-80">{d.eyebrow}</span>}
+              {d.name}
+            </button>
+          ))}
         </div>
-        <div className="text-right">
-          <div className="text-[11px] text-mute">Sets done</div>
-          <div className="font-display tabular text-[24px] font-bold">{doneSets}</div>
-        </div>
+      )}
+
+      <div className="flex items-center justify-between rounded-lg border border-line px-4 py-2.5 text-[13px]">
+        <span className="text-mute">Time</span>
+        <span className="font-display tabular text-[18px] font-semibold">{duration((now - started) / 1000)}</span>
       </div>
 
-      {exercises.map((ex, ei) => (
-        <section key={ex.exercise_id + ei} className="card p-4">
-          <div className="flex items-start justify-between gap-2">
-            <h3 className="font-display text-[19px] font-bold">{ex.name}</h3>
-            {ex.goal && (
-              <span className="flex shrink-0 items-center gap-1 rounded-full bg-accent/12 px-2.5 py-1 text-[12px] font-semibold text-accent">
-                <Target size={13} /> {ex.goal.weight != null ? kg(ex.goal.weight) : ""}
-                {ex.goal.reps != null ? ` × ${ex.goal.reps}` : ""}
-              </span>
-            )}
-          </div>
-          {ex.last ? (
-            <div className="mt-2 space-y-1.5 rounded-lg border border-line px-3 py-2.5 text-[13px]">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-mute">Last time · {timeAgo(ex.last.when)}</span>
-                {ex.last.feel && <span className={`text-[12px] font-semibold capitalize ${ex.last.feel === "easy" ? "text-accent" : ex.last.feel === "hard" ? "text-danger" : "text-meal"}`}>{ex.last.feel}</span>}
-              </div>
-              <div className="tabular">{ex.last.sets.map((s) => (s.weight > 0 ? `${kg(s.weight)} × ${s.reps}` : `${s.reps} reps`)).join(" · ")}</div>
-              {ex.suggestion && (
-                <div className="flex gap-1.5 border-t border-line pt-1.5 text-ink">
-                  <TrendingUp size={14} className="mt-0.5 shrink-0 text-accent" />
-                  <span>{ex.suggestion.text}</span>
+      {exercises.map((ex, ei) => {
+        const done = ex.sets.filter((s) => s.done).length;
+        return (
+          <section key={ex.exercise_id + ei} className="card p-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-[16px] leading-tight font-semibold">{ex.name}</h3>
+                <div className="mt-0.5 text-[12px] text-mute">
+                  {[ex.target && `Target ${ex.target}`, ex.ref && `Start ref ${ex.ref}`].filter(Boolean).join(" · ")}
                 </div>
-              )}
+              </div>
+              <div className="tabular shrink-0 text-[12px] text-mute">{done}/{ex.sets.length} sets</div>
             </div>
-          ) : (
-            <p className="mt-0.5 text-[13px] text-mute">First time logging this one.</p>
-          )}
+            {ex.goal && (
+              <div className="mt-1.5 flex items-center gap-1 text-[12px] font-semibold text-accent">
+                <Target size={12} /> Goal {ex.goal.weight != null ? kg(ex.goal.weight) : ""}
+                {ex.goal.reps != null ? ` × ${ex.goal.reps}` : ""}
+              </div>
+            )}
 
-          <div className="mt-3 grid grid-cols-[28px_1fr_1fr_44px_28px] items-center gap-2 text-[11px] text-mute">
-            <span>Set</span>
-            <span>kg</span>
-            <span>Reps</span>
-            <span />
-            <span />
-          </div>
-          {ex.sets.map((s, si) => (
-            <div key={si} className="mt-2 grid grid-cols-[28px_1fr_1fr_44px_28px] items-center gap-2">
-              <span className="tabular text-center text-[14px] text-mute">{si + 1}</span>
-              <input className={`field tabular text-center ${s.done ? "border-accent/50" : ""}`} inputMode="decimal" value={s.weight} placeholder="0" onChange={(e) => update(ei, si, { weight: e.target.value })} aria-label={`Set ${si + 1} weight`} />
-              <input className={`field tabular text-center ${s.done ? "border-accent/50" : ""}`} inputMode="numeric" value={s.reps} placeholder="0" onChange={(e) => update(ei, si, { reps: e.target.value })} aria-label={`Set ${si + 1} reps`} />
-              <button
-                type="button"
-                aria-label={s.done ? "Mark not done" : "Mark done"}
-                aria-pressed={s.done}
-                onClick={() => update(ei, si, { done: !s.done })}
-                className={`flex h-11 w-11 items-center justify-center rounded-xl transition ${s.done ? "bg-accent text-accent-ink" : "bg-raised text-mute"}`}
-              >
-                <Check size={20} strokeWidth={3} />
-              </button>
-              <button type="button" aria-label="Remove set" onClick={() => removeSet(ei, si)} className="text-mute">
-                <X size={16} className="mx-auto" />
-              </button>
+            {ex.last && (
+              <div className="mt-2.5 rounded-lg border border-line bg-raised/50 px-2.5 py-2 text-[12.5px] leading-relaxed text-mute">
+                <b className="font-semibold text-ink">Last time ({shortDate(ex.last.when)}):</b> {setsSummary(ex.last.sets)}
+                {ex.last.feel && (
+                  <>
+                    {" "}· felt <b className="font-semibold text-ink">{ex.last.feel}</b>
+                  </>
+                )}
+                {ex.suggestion && (
+                  <>
+                    <br />
+                    {ex.suggestion.text}
+                    {ex.suggestion.weight != null && (
+                      <>
+                        <br />
+                        <button
+                          type="button"
+                          onClick={() => patchEx(ei, (x) => ({ ...x, sets: x.sets.map((s) => ({ ...s, weight: String(ex.suggestion!.weight) })) }))}
+                          className="mt-1.5 rounded-md border border-accent px-2.5 py-1 text-[12px] font-semibold text-ink"
+                        >
+                          Use {ex.suggestion.weight}kg for all sets
+                        </button>
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+
+            <div className="mt-3 grid grid-cols-3 gap-2">
+              {ex.sets.map((s, si) => {
+                const prev = ex.last?.sets[si];
+                return (
+                  <div key={si}>
+                    <div className="mb-1 text-[11px] tracking-[0.06em] text-mute uppercase">Set {si + 1}</div>
+                    <input className="field tabular mb-1.5 px-2 py-2 text-[14px]" inputMode="decimal" value={s.weight} placeholder={prev && prev.weight > 0 ? `${prev.weight} kg` : "kg"} onChange={(e) => update(ei, si, { weight: e.target.value })} aria-label={`${ex.name} set ${si + 1} weight in kg`} />
+                    <input className="field tabular mb-1.5 px-2 py-2 text-[14px]" inputMode="numeric" value={s.reps} placeholder={prev ? `${prev.reps} reps` : "reps"} onChange={(e) => update(ei, si, { reps: e.target.value })} aria-label={`${ex.name} set ${si + 1} reps`} />
+                    <button
+                      type="button"
+                      aria-pressed={s.done}
+                      onClick={() => update(ei, si, { done: !s.done })}
+                      className={`w-full rounded-md border py-1.5 text-[12px] font-semibold ${s.done ? "border-ink bg-ink text-bg" : "border-line text-mute"}`}
+                    >
+                      {s.done ? "✓ Done" : "Mark done"}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
-          ))}
-          <button type="button" onClick={() => addSet(ei)} className="mt-3 flex h-10 w-full items-center justify-center gap-1 rounded-xl bg-raised text-[14px] font-semibold text-mute">
-            <Plus size={16} /> Add set
-          </button>
-          <div className="mt-3 flex items-center gap-2">
-            <span className="text-[12px] text-mute">How did it feel?</span>
-            <div className="grid flex-1 grid-cols-3 gap-1">
-              {FEELS.map((f) => (
-                <button
-                  key={f.value}
-                  type="button"
-                  aria-pressed={ex.feel === f.value}
-                  onClick={() => setExercises((xs) => xs.map((x, i) => (i === ei ? { ...x, feel: x.feel === f.value ? null : f.value } : x)))}
-                  className={`h-8 rounded-md border text-[12px] font-semibold ${ex.feel === f.value ? "border-ink bg-ink text-bg" : "border-line text-mute"}`}
-                >
-                  {f.label}
-                </button>
-              ))}
+            <div className="mt-2 flex justify-end gap-3 text-[12px] font-semibold text-mute">
+              {ex.sets.length > 1 && <button type="button" onClick={() => patchEx(ei, (x) => ({ ...x, sets: x.sets.slice(0, -1) }))}>Remove set</button>}
+              <button type="button" onClick={() => patchEx(ei, (x) => ({ ...x, sets: [...x.sets, { reps: "", weight: "", done: false }] }))}>+ Add set</button>
             </div>
-          </div>
-        </section>
-      ))}
+
+            <div className="mt-2.5 border-t border-line pt-3">
+              <div className="mb-1.5 text-[12px] text-mute">How did this weight feel?</div>
+              <div className="grid grid-cols-3 gap-2">
+                {FEELS.map((f) => (
+                  <button
+                    key={f.value}
+                    type="button"
+                    aria-pressed={ex.feel === f.value}
+                    onClick={() => patchEx(ei, (x) => ({ ...x, feel: x.feel === f.value ? null : f.value }))}
+                    className={`rounded-lg border px-1 py-2 text-[13px] font-semibold ${ex.feel === f.value ? "border-accent bg-accent text-accent-ink" : "border-line text-ink"}`}
+                  >
+                    {f.glyph} {f.label}
+                    <span className={`block text-[10.5px] font-normal ${ex.feel === f.value ? "opacity-85" : "text-mute"}`}>{f.hint}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+      })}
 
       <form
         className="flex gap-2"
@@ -179,61 +242,27 @@ export function WorkoutSession({ title, templateId, initial }: { title: string; 
           setNewEx("");
           start(async () => {
             const id = await ensureExercise(n);
-            setExercises((xs) => [...xs, { exercise_id: id, name: n, goal: null, last: null, targetReps: null, suggestion: null, sets: [{ reps: "10", weight: "", done: false }] }]);
+            setExercises((xs) => [...xs, { exercise_id: id, name: n, target: null, ref: null, goal: null, last: null, suggestion: null, sets: [0, 1, 2].map(() => ({ reps: "", weight: "", done: false })) }]);
           });
         }}
       >
         <input className="field flex-1" placeholder="Add an exercise" value={newEx} onChange={(e) => setNewEx(e.target.value)} />
-        <button className="btn btn-ghost" disabled={!newEx.trim() || pending}>Add</button>
+        <button className="btn btn-ghost" disabled={!newEx.trim() || pending}>
+          <Plus size={16} />
+        </button>
       </form>
 
       <div className="card space-y-3 p-4">
         <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Title" />
-        <textarea className="field min-h-20" placeholder="How did it feel?" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <textarea className="field min-h-16" placeholder="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
         <PrivacyToggle value={isPrivate} onChange={setPrivate} />
       </div>
 
-      {error && <p className="rounded-xl bg-danger/15 px-4 py-3 text-[14px] text-danger">{error}</p>}
-
-      <button
-        className="btn btn-primary w-full text-[17px]"
-        disabled={pending}
-        onClick={() =>
-          start(async () => {
-            setError(null);
-            // Ticked sets count; if none are ticked, every set with reps counts.
-            const anyDone = exercises.some((e) => e.sets.some((s) => s.done));
-            const payload = exercises
-              .map((e) => ({
-                exercise_id: e.exercise_id,
-                name: e.name,
-                feel: e.feel ?? null,
-                sets: e.sets
-                  .filter((s) => (anyDone ? s.done : true))
-                  .map((s) => ({ reps: Number(s.reps) || 0, weight_kg: Number(s.weight.replace(",", ".")) || 0 }))
-                  .filter((s) => s.reps > 0),
-              }))
-              .filter((e) => e.sets.length);
-            if (!payload.length) return setError("Add at least one set with reps.");
-            try {
-              const r = await saveWorkout({
-                title: name || title,
-                notes,
-                is_private: isPrivate,
-                template_id: templateId,
-                duration_min: Math.round((Date.now() - started) / 60000),
-                exercises: payload,
-              });
-              if ("error" in r) return setError(r.error);
-              setResult(r);
-            } catch (err) {
-              setError((err as Error).message);
-            }
-          })
-        }
-      >
-        {pending ? "Saving…" : "Finish workout"}
+      {error && <p className="rounded-lg bg-danger/15 px-4 py-3 text-[14px] text-danger">{error}</p>}
+      <button className="btn btn-primary w-full text-[16px]" disabled={pending} onClick={save}>
+        {pending ? "Saving…" : "Save session"}
       </button>
+      <p className="text-center text-[12px] text-mute">Greyed hints show what you did last time. Easy raises your next suggestion by about 5%.</p>
     </div>
   );
 }

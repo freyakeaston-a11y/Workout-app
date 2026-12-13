@@ -4,6 +4,9 @@ import { requireUser } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { NewTemplateButton } from "@/components/new-template-button";
 import { colorOf } from "@/lib/colors";
+import { SplitLoader } from "@/components/split-loader";
+import { canImportSplitHistory } from "@/lib/split-owner";
+import { SPLIT } from "@/lib/split";
 
 export const dynamic = "force-dynamic";
 
@@ -16,11 +19,14 @@ const meals = [
 
 export default async function LogPage() {
   const { supabase, user } = await requireUser();
-  const { data: templates } = await supabase
-    .from("workout_templates")
-    .select("id, name, color, template_exercises(count)")
-    .eq("user_id", user.id)
-    .order("created_at");
+  const [{ data: templates }, { data: imported }, owner] = await Promise.all([
+    supabase.from("workout_templates").select("id, name, color, eyebrow, template_exercises(count)").eq("user_id", user.id).order("position").order("created_at"),
+    supabase.from("activities").select("id").eq("user_id", user.id).eq("type", "workout").like("data->>import_id", "split:%").limit(1),
+    canImportSplitHistory(user.id),
+  ]);
+  const names = new Set((templates ?? []).map((t) => t.name.toLowerCase()));
+  const missingSplit = SPLIT.some((d) => !names.has(d.name.toLowerCase()));
+  const offerHistory = owner && !imported?.length;
 
   return (
     <div>
@@ -29,16 +35,18 @@ export default async function LogPage() {
         <section>
           <div className="mb-3 flex items-baseline justify-between">
             <h2 className="font-display text-[18px] font-bold">Workouts</h2>
-            <span className="text-[13px] text-mute">Tap one to start or edit</span>
+            <Link href="/progress" className="text-[13px] font-semibold text-accent">Progress</Link>
           </div>
+          {((missingSplit && (owner || !(templates ?? []).length)) || offerHistory) && <div className="mb-3"><SplitLoader offerHistory={offerHistory} /></div>}
           <div className="grid grid-cols-2 gap-3">
             {(templates ?? []).map((t) => {
               const count = (t.template_exercises as unknown as { count: number }[])[0]?.count ?? 0;
               return (
-                <Link key={t.id} href={`/log/templates/${t.id}`} className="card relative overflow-hidden p-4 active:scale-[0.98]">
+                <Link key={t.id} href={`/log/workout?template=${t.id}`} className="card relative overflow-hidden p-4 active:scale-[0.98]">
                   <span className="absolute inset-x-0 top-0 h-1" style={{ background: colorOf(t.color) }} />
-                  <div className="font-display truncate text-[20px] font-bold">{t.name}</div>
-                  <div className="mt-6 text-[13px] text-mute">
+                  {t.eyebrow && <div className="text-[11px] text-mute">{t.eyebrow}</div>}
+                  <div className="font-display truncate text-[19px] font-bold">{t.name}</div>
+                  <div className="mt-4 text-[13px] text-mute">
                     {count} exercise{count === 1 ? "" : "s"}
                   </div>
                 </Link>

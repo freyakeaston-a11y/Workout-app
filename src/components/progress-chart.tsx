@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 
 /** Simple line chart drawn at the real pixel size of its box. */
-export function ProgressChart({ points, goal, unit, color = "var(--color-accent)", height = 180 }: { points: { t: string; v: number }[]; goal?: number | null; unit: string; color?: string; height?: number }) {
+export function ProgressChart({ points, goal, goalLabel = "Goal", unit, color = "var(--color-accent)", height = 180 }: { points: { t: string; v: number }[]; goal?: number | null; goalLabel?: string; unit: string; color?: string; height?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(320);
   useEffect(() => {
@@ -41,7 +41,7 @@ export function ProgressChart({ points, goal, unit, color = "var(--color-accent)
         {goal != null && (
           <g>
             <line x1={L} x2={w - R} y1={y(goal)} y2={y(goal)} stroke="var(--color-accent)" strokeDasharray="4 4" opacity="0.7" />
-            <text x={w - R} y={y(goal) - 5} textAnchor="end" fontSize="11" fill="var(--color-accent)">Goal {goal}</text>
+            <text x={w - R} y={y(goal) - 5} textAnchor="end" fontSize="11" fill="var(--color-accent)">{goalLabel} {goal}</text>
           </g>
         )}
         <path d={area} fill="url(#pc-fill)" />
