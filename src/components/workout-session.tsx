@@ -5,14 +5,26 @@ import { Check, Plus, Target, TrendingUp, X } from "lucide-react";
 import { saveWorkout } from "@/app/actions/log";
 import { ensureExercise } from "@/app/actions/plan";
 import { PrivacyToggle } from "@/components/form-bits";
-import { duration, kg } from "@/lib/format";
+import { duration, kg, timeAgo } from "@/lib/format";
+import { Confetti } from "@/components/confetti";
+import type { LastTime, Suggestion } from "@/lib/suggest";
+import type { Feel } from "@/lib/types";
+
+const FEELS: { value: Feel; label: string }[] = [
+  { value: "easy", label: "Easy" },
+  { value: "doable", label: "Doable" },
+  { value: "hard", label: "Hard" },
+];
 
 type SetInput = { reps: string; weight: string; done: boolean };
 export type SessionExercise = {
   exercise_id: string;
   name: string;
   goal: { weight: number | null; reps: number | null } | null;
-  last: { reps: number; weight: number }[] | null;
+  last: LastTime | null;
+  targetReps: number | null;
+  suggestion: Suggestion | null;
+  feel?: Feel | null;
   sets: SetInput[];
 };
 
@@ -26,7 +38,7 @@ export function WorkoutSession({ title, templateId, initial }: { title: string; 
   const [started] = useState(() => Date.now());
   const [now, setNow] = useState(() => Date.now());
   const [pending, start] = useTransition();
-  const [result, setResult] = useState<{ id: string; levelUps: string[] } | null>(null);
+  const [result, setResult] = useState<{ id: string; levelUps: string[]; weightUp?: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -46,7 +58,8 @@ export function WorkoutSession({ title, templateId, initial }: { title: string; 
 
   if (result) {
     return (
-      <div className="space-y-4 px-4 pt-6 text-center">
+      <div className="relative space-y-4 px-4 pt-6 text-center">
+        {result.weightUp && <Confetti id={`done-${result.id}`} always />}
         <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-accent text-accent-ink">
           <Check size={40} strokeWidth={3} />
         </div>
@@ -91,7 +104,23 @@ export function WorkoutSession({ title, templateId, initial }: { title: string; 
               </span>
             )}
           </div>
-          {ex.last && <p className="tabular mt-0.5 text-[13px] text-mute">Last time: {ex.last.map((s) => `${s.reps}×${s.weight}`).join(", ")} kg</p>}
+          {ex.last ? (
+            <div className="mt-2 space-y-1.5 rounded-lg border border-line px-3 py-2.5 text-[13px]">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-mute">Last time · {timeAgo(ex.last.when)}</span>
+                {ex.last.feel && <span className={`text-[12px] font-semibold capitalize ${ex.last.feel === "easy" ? "text-accent" : ex.last.feel === "hard" ? "text-danger" : "text-meal"}`}>{ex.last.feel}</span>}
+              </div>
+              <div className="tabular">{ex.last.sets.map((s) => (s.weight > 0 ? `${kg(s.weight)} × ${s.reps}` : `${s.reps} reps`)).join(" · ")}</div>
+              {ex.suggestion && (
+                <div className="flex gap-1.5 border-t border-line pt-1.5 text-ink">
+                  <TrendingUp size={14} className="mt-0.5 shrink-0 text-accent" />
+                  <span>{ex.suggestion.text}</span>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="mt-0.5 text-[13px] text-mute">First time logging this one.</p>
+          )}
 
           <div className="mt-3 grid grid-cols-[28px_1fr_1fr_44px_28px] items-center gap-2 text-[11px] text-mute">
             <span>Set</span>
@@ -122,6 +151,22 @@ export function WorkoutSession({ title, templateId, initial }: { title: string; 
           <button type="button" onClick={() => addSet(ei)} className="mt-3 flex h-10 w-full items-center justify-center gap-1 rounded-xl bg-raised text-[14px] font-semibold text-mute">
             <Plus size={16} /> Add set
           </button>
+          <div className="mt-3 flex items-center gap-2">
+            <span className="text-[12px] text-mute">How did it feel?</span>
+            <div className="grid flex-1 grid-cols-3 gap-1">
+              {FEELS.map((f) => (
+                <button
+                  key={f.value}
+                  type="button"
+                  aria-pressed={ex.feel === f.value}
+                  onClick={() => setExercises((xs) => xs.map((x, i) => (i === ei ? { ...x, feel: x.feel === f.value ? null : f.value } : x)))}
+                  className={`h-8 rounded-md border text-[12px] font-semibold ${ex.feel === f.value ? "border-ink bg-ink text-bg" : "border-line text-mute"}`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </section>
       ))}
 
@@ -134,7 +179,7 @@ export function WorkoutSession({ title, templateId, initial }: { title: string; 
           setNewEx("");
           start(async () => {
             const id = await ensureExercise(n);
-            setExercises((xs) => [...xs, { exercise_id: id, name: n, goal: null, last: null, sets: [{ reps: "10", weight: "", done: false }] }]);
+            setExercises((xs) => [...xs, { exercise_id: id, name: n, goal: null, last: null, targetReps: null, suggestion: null, sets: [{ reps: "10", weight: "", done: false }] }]);
           });
         }}
       >
@@ -162,6 +207,7 @@ export function WorkoutSession({ title, templateId, initial }: { title: string; 
               .map((e) => ({
                 exercise_id: e.exercise_id,
                 name: e.name,
+                feel: e.feel ?? null,
                 sets: e.sets
                   .filter((s) => (anyDone ? s.done : true))
                   .map((s) => ({ reps: Number(s.reps) || 0, weight_kg: Number(s.weight.replace(",", ".")) || 0 }))

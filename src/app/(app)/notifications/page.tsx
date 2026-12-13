@@ -22,7 +22,7 @@ export default async function NotificationsPage() {
         {(notes ?? []).map((n) => (
           <li key={n.id}>
             <Link
-              href={n.activity_id ? `/activity/${n.activity_id}` : n.kind.startsWith("follow") ? "/friends" : "/"}
+              href={n.link ?? (n.activity_id ? `/activity/${n.activity_id}` : n.kind.startsWith("follow") ? "/friends" : "/")}
               className={`flex items-center gap-3 rounded-2xl px-2 py-3 active:bg-raised ${n.read ? "" : "bg-accent/5"}`}
             >
               <Avatar name={names.get(n.actor_id) ?? "?"} size={40} seed={n.actor_id ?? ""} />

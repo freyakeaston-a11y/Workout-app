@@ -111,6 +111,7 @@ export async function saveHealthManual(day: string, input: { sleep_minutes: numb
   const { supabase, user } = await requireUser();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
   await supabase.from("daily_health").upsert({ user_id: user.id, day, ...input, source: "manual", updated_at: new Date().toISOString() });
+  revalidatePath("/health");
   revalidatePath("/me");
   revalidatePath("/");
 }

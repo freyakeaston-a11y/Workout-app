@@ -113,13 +113,32 @@ export async function disconnect(userId: string) {
   await createAdminClient().from("integrations").delete().eq("user_id", userId).eq("provider", PROVIDER);
 }
 
-const SKIP = /analy|pattern|trend|correlat|dose|send|create|delete|update|write|upload|log_|plan|workout_to/;
+const SKIP = /analy|pattern|trend|correlat|dose|send|create|delete|update|write|upload|log_|plan|workout_to|recommend/;
 
-function pickTools<T extends { name: string }>(tools: T[]): T[] {
+// athletedata's own tool names for daily sleep, sleep stages and steps, best first.
+const PREFERRED = [
+  "oura_get_daily_sleep",
+  "oura_get_sleep_periods",
+  "oura_get_daily_activity",
+  "apple_health_get_sleep",
+  "get_sleep",
+  "get_daily_metrics",
+  "garmin_get_sleep",
+  "whoop_get_sleep",
+];
+
+/** Picks the tools that return sleep and steps. Device-specific tools for devices you haven't linked just return nothing. */
+export function pickTools<T extends { name: string }>(tools: T[]): T[] {
+  const byName = new Map(tools.map((t) => [t.name, t]));
+  const out: T[] = PREFERRED.map((n) => byName.get(n)).filter((t): t is T => !!t);
+  const extra = tools.filter(
+    (t) => !SKIP.test(t.name) && !out.includes(t) && /apple_health.*(step|activity|daily|summary)|(^|_)steps?($|_)|daily_activity|daily_summar/.test(t.name),
+  );
+  out.push(...extra.slice(0, 3));
+  if (out.length) return out.slice(0, 10);
+  // Unknown tool names: fall back to anything that looks like sleep or steps.
   const usable = tools.filter((t) => !SKIP.test(t.name));
-  const sleep = usable.filter((t) => /sleep/.test(t.name) && !/stage|hrv/.test(t.name)).slice(0, 3);
-  const steps = usable.filter((t) => /step|daily_activity|activity_summary|daily_summary/.test(t.name)).slice(0, 3);
-  return [...sleep, ...steps];
+  return [...usable.filter((t) => /sleep/.test(t.name)).slice(0, 4), ...usable.filter((t) => /step|activity|summary/.test(t.name)).slice(0, 3)];
 }
 
 function ymd(d: Date) {
@@ -149,6 +168,12 @@ const Days = z.object({
       date: z.string().describe("YYYY-MM-DD, the day the person woke up for sleep, or the day steps were counted"),
       sleep_minutes: z.number().nullable().describe("Total time asleep in minutes"),
       sleep_score: z.number().nullable().describe("Sleep quality or sleep score, 0-100"),
+      deep_minutes: z.number().nullable().describe("Deep sleep in minutes"),
+      rem_minutes: z.number().nullable().describe("REM sleep in minutes"),
+      light_minutes: z.number().nullable().describe("Light (core) sleep in minutes"),
+      awake_minutes: z.number().nullable().describe("Minutes awake during the night"),
+      efficiency: z.number().nullable().describe("Sleep efficiency percent, 0-100"),
+      resting_hr: z.number().nullable().describe("Lowest or average resting heart rate overnight, bpm"),
       bedtime: z.string().nullable().describe("ISO 8601 time they fell asleep (or went to bed), with timezone offset if known"),
       steps: z.number().nullable(),
     }),
@@ -158,16 +183,30 @@ const Days = z.object({
 
 /** Pulls the last few days of sleep and steps for one person and saves them. */
 export async function syncHealth(userId: string, days = 7) {
+  const result = await syncHealthInner(userId, days).catch((e: Error) => ({ error: e.message }));
+  await createAdminClient()
+    .from("integrations")
+    .update({ last_error: "error" in result ? String(result.error).slice(0, 300) : null, ...("error" in result ? {} : { last_synced_at: new Date().toISOString() }) })
+    .eq("user_id", userId)
+    .eq("provider", PROVIDER);
+  return result;
+}
+
+async function syncHealthInner(userId: string, days: number): Promise<{ ok: true; days: number } | { error: string }> {
   const provider = new AthletedataAuth(userId);
   if (!(await provider.tokens())) return { error: "Not connected to athletedata" };
 
   const client = new Client({ name: "pulse-workout-app", version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(new URL(ATHLETEDATA_URL), { authProvider: provider });
   const outputs: string[] = [];
+  const tried: string[] = [];
   try {
     await client.connect(transport);
     const { tools } = await client.listTools();
-    for (const tool of pickTools(tools)) {
+    const picked = pickTools(tools);
+    if (!picked.length) return { error: `athletedata didn't offer any sleep or step tools (it has: ${tools.map((t) => t.name).slice(0, 15).join(", ")})` };
+    for (const tool of picked) {
+      tried.push(tool.name);
       const args = argsFor(tool.inputSchema as Parameters<typeof argsFor>[0], days);
       if (!args) continue;
       try {
@@ -176,7 +215,7 @@ export async function syncHealth(userId: string, days = 7) {
           .filter((c) => c.type === "text")
           .map((c) => c.text)
           .join("\n");
-        if (text && !res.isError) outputs.push(`### ${tool.name}\n${text.slice(0, 20000)}`);
+        if (text && !res.isError && !/no data|not connected|no .*linked/i.test(text.slice(0, 200))) outputs.push(`### ${tool.name}\n${text.slice(0, 40000)}`);
       } catch {
         // One tool failing (e.g. a device the person hasn't linked) shouldn't stop the others.
       }
@@ -186,7 +225,7 @@ export async function syncHealth(userId: string, days = 7) {
   } finally {
     await client.close().catch(() => {});
   }
-  if (!outputs.length) return { error: "athletedata returned no sleep or step data. Check a device is linked in athletedata." };
+  if (!outputs.length) return { error: `athletedata returned no sleep or step data (asked: ${tried.join(", ")}). Check your Oura ring or Apple Health is linked in athletedata.` };
 
   // The tools return free-form text, so Claude turns it into rows.
   const anthropic = new Anthropic();
@@ -201,6 +240,7 @@ export async function syncHealth(userId: string, days = 7) {
         role: "user",
         content:
           `Extract one row per day of sleep and step data from these health tool results. ` +
+          `Durations given in seconds must be converted to minutes. If a night has several sleep periods, add up the main ones for that day. ` +
           `Use null for anything not present. Do not invent values.\n\n${outputs.join("\n\n")}`,
       },
     ],
@@ -208,6 +248,7 @@ export async function syncHealth(userId: string, days = 7) {
   const parsed = res.parsed_output;
   if (!parsed) return { error: "Couldn't read the health data." };
 
+  const r = (v: number | null) => (v == null ? null : Math.round(v));
   const rows = parsed.days
     .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date))
     .map((d) => ({
@@ -217,11 +258,27 @@ export async function syncHealth(userId: string, days = 7) {
       sleep_score: d.sleep_score == null ? null : Math.round(d.sleep_score),
       bedtime: d.bedtime && !isNaN(Date.parse(d.bedtime)) ? new Date(d.bedtime).toISOString() : null,
       steps: d.steps == null ? null : Math.round(d.steps),
+      deep_minutes: r(d.deep_minutes),
+      rem_minutes: r(d.rem_minutes),
+      light_minutes: r(d.light_minutes),
+      awake_minutes: r(d.awake_minutes),
+      efficiency: r(d.efficiency),
+      resting_hr: r(d.resting_hr),
       source: parsed.source.slice(0, 40),
       updated_at: new Date().toISOString(),
     }));
   const admin = createAdminClient();
-  if (rows.length) await admin.from("daily_health").upsert(rows);
-  await admin.from("integrations").update({ last_synced_at: new Date().toISOString() }).eq("user_id", userId).eq("provider", PROVIDER);
+  if (rows.length) {
+    // Keep anything entered by hand that the sync doesn't have.
+    const { data: existing } = await admin.from("daily_health").select("*").eq("user_id", userId).in("day", rows.map((x) => x.day));
+    const merged = rows.map((row) => {
+      const old = (existing ?? []).find((e) => e.day === row.day) ?? {};
+      const out: Record<string, unknown> = { ...old };
+      for (const [k, v] of Object.entries(row)) if (v != null) out[k] = v;
+      return out;
+    });
+    const { error } = await admin.from("daily_health").upsert(merged);
+    if (error) return { error: `Couldn't save health data: ${error.message}` };
+  }
   return { ok: true, days: rows.length };
 }

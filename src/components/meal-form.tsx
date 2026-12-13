@@ -9,7 +9,7 @@ import type { MealSlot } from "@/lib/types";
 
 const SLOTS: MealSlot[] = ["breakfast", "lunch", "dinner", "snack"];
 
-export function MealForm({ initialSlot }: { initialSlot: MealSlot }) {
+export function MealForm({ initialSlot, initialWhen, returnTo }: { initialSlot: MealSlot; initialWhen?: string; returnTo?: string }) {
   const router = useRouter();
   const [slot, setSlot] = useState<MealSlot>(initialSlot);
   const [title, setTitle] = useState("");
@@ -17,7 +17,7 @@ export function MealForm({ initialSlot }: { initialSlot: MealSlot }) {
   const [m, setM] = useState({ kcal: "", protein_g: "", carbs_g: "", fat_g: "" });
   const [estimated, setEstimated] = useState(false);
   const [estimateNote, setEstimateNote] = useState<string | null>(null);
-  const [when, setWhen] = useState(localNow);
+  const [when, setWhen] = useState(() => initialWhen ?? localNow());
   const [isPrivate, setPrivate] = useState(false);
   const photo = usePhoto();
   const [estimating, startEstimate] = useTransition();
@@ -71,7 +71,7 @@ export function MealForm({ initialSlot }: { initialSlot: MealSlot }) {
               estimated,
             });
             if ("error" in r) return setError(r.error);
-            router.push(`/activity/${r.id}`);
+            router.push(returnTo ?? `/activity/${r.id}`);
           } catch (err) {
             setError((err as Error).message);
           }

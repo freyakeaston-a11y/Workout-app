@@ -13,15 +13,15 @@ function configure() {
   return true;
 }
 
-type Note = { userIds: string[]; actorId: string; activityId?: string; kind: string; body: string; url: string };
+type Note = { userIds: string[]; actorId: string; activityId?: string; kind: string; body: string; url: string; link?: boolean };
 
 /** Saves in-app notifications and sends a phone push to each recipient's subscribed devices. */
-export async function notify({ userIds, actorId, activityId, kind, body, url }: Note) {
+export async function notify({ userIds, actorId, activityId, kind, body, url, link }: Note) {
   const recipients = userIds.filter((id) => id !== actorId);
   if (!recipients.length) return;
   const admin = createAdminClient();
   await admin.from("notifications").insert(
-    recipients.map((user_id) => ({ user_id, actor_id: actorId, activity_id: activityId ?? null, kind, body })),
+    recipients.map((user_id) => ({ user_id, actor_id: actorId, activity_id: activityId ?? null, kind, body, ...(link ? { link: url } : {}) })),
   );
   if (!configure()) return;
   const { data: subs } = await admin.from("push_subscriptions").select("*").in("user_id", recipients);

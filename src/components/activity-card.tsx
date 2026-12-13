@@ -1,16 +1,40 @@
 import Link from "next/link";
-import { Dumbbell, Footprints, Lock, MessageCircle, TrendingUp, Utensils, Waves } from "lucide-react";
+import { CalendarCheck, Dumbbell, Footprints, Lock, MessageCircle, PartyPopper, Target, TrendingUp, Utensils, Waves } from "lucide-react";
+import { Confetti } from "@/components/confetti";
 import { Avatar } from "@/components/avatar";
 import { Reactions } from "@/components/reactions";
 import { duration, kg, pacePer100m, pacePerKm, timeAgo } from "@/lib/format";
-import type { FeedItem, MealData, RunData, SwimData } from "@/lib/types";
+import type { FeedItem, MacrosDayData, MealData, RunData, SwimData, Targets, WeekData } from "@/lib/types";
 
 export const TYPE_STYLE = {
   workout: { color: "var(--color-lift)", icon: Dumbbell, label: "Workout" },
   run: { color: "var(--color-run)", icon: Footprints, label: "Run" },
   swim: { color: "var(--color-swim)", icon: Waves, label: "Swim" },
   meal: { color: "var(--color-meal)", icon: Utensils, label: "Food" },
+  macros: { color: "var(--color-meal)", icon: Target, label: "Macros" },
+  week: { color: "var(--color-meal)", icon: CalendarCheck, label: "Weekly macros" },
 } as const;
+
+const MACRO_LABELS = [
+  ["kcal", "kcal", ""],
+  ["protein_g", "Protein", "g"],
+  ["carbs_g", "Carbs", "g"],
+  ["fat_g", "Fat", "g"],
+] as const;
+
+function MacroVsTarget({ totals, targets }: { totals: Record<string, number>; targets: Targets }) {
+  return (
+    <div className="grid grid-cols-4 gap-3">
+      {MACRO_LABELS.map(([k, label, unit]) => (
+        <div key={k} className="min-w-0">
+          <div className="text-[11px] text-mute">{label}</div>
+          <div className="font-display tabular truncate text-[18px] font-semibold">{Math.round(totals[k] ?? 0)}{unit}</div>
+          {targets[k] != null && <div className="tabular text-[11px] text-mute">of {targets[k]}{unit}</div>}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
@@ -40,6 +64,31 @@ function Stats({ item }: { item: FeedItem }) {
         <Stat label="Distance" value={`${m} m`} />
         <Stat label="Pace" value={pacePer100m(d.duration_s, m).replace(" /100m", "")} />
         <Stat label="Lengths" value={`${d.lengths} × ${d.pool_length_m}m`} />
+      </div>
+    );
+  }
+  if (item.type === "macros") {
+    const d = item.data as unknown as MacrosDayData;
+    return <MacroVsTarget totals={d.totals} targets={d.targets} />;
+  }
+  if (item.type === "week") {
+    const d = item.data as unknown as WeekData;
+    const start = new Date(d.week_start + "T12:00:00");
+    return (
+      <div className="space-y-3">
+        <div className="flex gap-1.5">
+          {Array.from({ length: 7 }, (_, i) => {
+            const day = new Date(start.getTime() + i * 86400000).toISOString().slice(0, 10);
+            const hit = d.hit_days.includes(day);
+            return (
+              <div key={i} className={`flex h-9 flex-1 items-center justify-center rounded-md text-[12px] font-semibold ${hit ? "bg-meal text-bg" : "bg-raised text-mute"}`}>
+                {"MTWTFSS"[i]}
+              </div>
+            );
+          })}
+        </div>
+        <p className="text-[14px]"><span className="font-semibold">{d.days_hit}/7 days</span> on target · {d.days_logged} logged. Daily average:</p>
+        <MacroVsTarget totals={d.average} targets={d.targets} />
       </div>
     );
   }
@@ -95,8 +144,12 @@ export function ActivityCard({ item, me, full = false }: { item: FeedItem; me: s
   const Icon = style.icon;
   const run = item.type === "run" ? (item.data as unknown as RunData) : null;
   const meal = item.type === "meal" ? (item.data as unknown as MealData) : null;
+  const weightUps = item.level_ups.filter((l) => l.kind === "heaviest_weight");
+  const weightUp = weightUps[0] ?? null;
+  const otherUps = item.level_ups.filter((l) => l !== weightUp);
   return (
-    <article className="card rise overflow-hidden">
+    <article className="card rise relative overflow-hidden">
+      {weightUp && <Confetti id={item.id} />}
       <div className="flex items-center gap-3 px-4 pt-4">
         <Link href={`/u/${item.profile.username}`}>
           <Avatar name={item.profile.display_name} url={item.avatar_url} seed={item.user_id} />
@@ -121,13 +174,26 @@ export function ActivityCard({ item, me, full = false }: { item: FeedItem; me: s
       </div>
 
       <Link href={`/activity/${item.id}`} className="block px-4 pt-3 pb-4">
-        <h2 className="font-display text-[22px] leading-tight font-bold">{item.title}</h2>
+        <h2 className="font-display text-[20px] leading-tight font-semibold">{item.title}</h2>
         {item.notes && <p className={`mt-1 text-[15px] text-ink/80 ${full ? "whitespace-pre-wrap" : "line-clamp-2"}`}>{item.notes}</p>}
 
-        {item.level_ups.length > 0 && (
+        {weightUp && (
+          <div className="relative mt-3 overflow-hidden rounded-lg border border-accent/40 bg-accent/10 px-3 py-3">
+            <div className="flex items-center gap-2 text-[12px] font-bold tracking-[0.08em] text-accent uppercase">
+              <PartyPopper size={15} /> Weight up
+            </div>
+            <div className="mt-1 text-[16px] font-semibold">{weightUp.label}</div>
+            {weightUp.previous != null && (
+              <div className="tabular text-[13px] text-mute">
+                Up {kg(weightUp.value - Number(weightUp.previous))} from {kg(Number(weightUp.previous))}
+              </div>
+            )}
+          </div>
+        )}
+        {otherUps.length > 0 && (
           <ul className="mt-3 space-y-1.5">
-            {item.level_ups.map((l) => (
-              <li key={l.id} className="flex items-center gap-2 rounded-xl bg-accent/12 px-3 py-2 text-[14px] font-medium text-accent">
+            {otherUps.map((l) => (
+              <li key={l.id} className="flex items-center gap-2 rounded-lg bg-accent/10 px-3 py-2 text-[14px] font-medium text-accent">
                 <TrendingUp size={16} className="shrink-0" />
                 <span>Level up · {l.label}</span>
               </li>

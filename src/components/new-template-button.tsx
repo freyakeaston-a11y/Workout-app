@@ -12,7 +12,7 @@ export function NewTemplateButton() {
   const router = useRouter();
   if (!open) {
     return (
-      <button onClick={() => setOpen(true)} className="flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-[22px] border border-dashed border-line text-mute active:scale-[0.98]">
+      <button onClick={() => setOpen(true)} className="flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-line text-mute active:scale-[0.98]">
         <Plus size={22} />
         <span className="text-[14px] font-semibold">New workout</span>
       </button>

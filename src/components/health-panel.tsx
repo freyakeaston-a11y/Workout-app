@@ -1,13 +1,12 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Footprints, Link2, Moon, RefreshCw } from "lucide-react";
+import { Link2, RefreshCw } from "lucide-react";
 import { saveHealthManual } from "@/app/actions/plan";
-import { hoursMinutes, timeAgo } from "@/lib/format";
+import { timeAgo } from "@/lib/format";
 
-type Day = { day: string; sleep_minutes: number | null; sleep_score: number | null; bedtime: string | null; steps: number | null; source: string | null };
 
-export function HealthPanel({ connected, lastSynced, days, todayKey, flash }: { connected: boolean; lastSynced: string | null; days: Day[]; todayKey: string; flash: string | null }) {
+export function HealthPanel({ connected, lastSynced, lastError, todayKey, flash }: { connected: boolean; lastSynced: string | null; lastError: string | null; todayKey: string; flash: string | null }) {
   const router = useRouter();
   const [syncing, startSync] = useTransition();
   const [saving, startSave] = useTransition();
@@ -17,7 +16,7 @@ export function HealthPanel({ connected, lastSynced, days, todayKey, flash }: { 
 
   return (
     <section id="health" className="space-y-3">
-      <h2 className="font-display text-[18px] font-bold">Sleep and steps</h2>
+      <h2 className="font-display text-[18px] font-bold">Connection</h2>
 
       <div className="card space-y-3 p-4">
         {connected ? (
@@ -49,6 +48,7 @@ export function HealthPanel({ connected, lastSynced, days, todayKey, flash }: { 
             <p className="text-[12px] text-mute">You need an athletedata account with your watch or ring linked to it first. See the setup guide.</p>
           </>
         )}
+        {connected && lastError && !msg && <p className="rounded-lg bg-danger/12 px-3 py-2 text-[13px] text-danger">Last sync failed: {lastError}</p>}
         {msg && <p className="rounded-xl bg-raised px-3 py-2 text-[14px]">{msg}</p>}
         {connected && (
           <button
@@ -62,28 +62,6 @@ export function HealthPanel({ connected, lastSynced, days, todayKey, flash }: { 
           </button>
         )}
       </div>
-
-      {days.length > 0 && (
-        <ul className="card divide-y divide-line px-4">
-          {days.map((d) => (
-            <li key={d.day} className="flex items-center gap-3 py-3">
-              <span className="w-20 shrink-0 text-[14px] font-semibold">
-                {d.day === todayKey ? "Today" : new Date(d.day + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric" })}
-              </span>
-              <span className="tabular flex flex-1 items-center gap-1.5 text-[14px]">
-                <Moon size={14} className="text-swim" />
-                {d.sleep_minutes ? hoursMinutes(d.sleep_minutes) : "–"}
-                {d.sleep_score ? <span className="text-mute">· {d.sleep_score}</span> : null}
-                {d.bedtime ? <span className="text-mute">· {new Date(d.bedtime).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</span> : null}
-              </span>
-              <span className="tabular flex items-center gap-1.5 text-[14px]">
-                <Footprints size={14} className="text-run" />
-                {d.steps?.toLocaleString() ?? "–"}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
 
       {manual ? (
         <form

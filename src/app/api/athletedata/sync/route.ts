@@ -10,6 +10,7 @@ export async function POST() {
   const { data } = await supabase.auth.getUser();
   if (!data.user) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
   const result = await syncHealth(data.user.id).catch((e: Error) => ({ error: e.message }));
+  revalidatePath("/health");
   revalidatePath("/me");
   revalidatePath("/");
   return NextResponse.json(result);

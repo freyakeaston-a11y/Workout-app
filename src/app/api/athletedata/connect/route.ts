@@ -8,8 +8,8 @@ export async function GET() {
   if (!data.user) return NextResponse.redirect(`${appUrl()}/login`);
   try {
     const url = await startConnect(data.user.id);
-    return NextResponse.redirect(url ? url.toString() : `${appUrl()}/me?health=connected`);
+    return NextResponse.redirect(url ? url.toString() : `${appUrl()}/health?health=connected`);
   } catch (err) {
-    return NextResponse.redirect(`${appUrl()}/me?health=error&msg=${encodeURIComponent((err as Error).message.slice(0, 120))}`);
+    return NextResponse.redirect(`${appUrl()}/health?health=error&msg=${encodeURIComponent((err as Error).message.slice(0, 120))}`);
   }
 }

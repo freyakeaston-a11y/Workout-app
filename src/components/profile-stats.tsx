@@ -3,7 +3,7 @@ import { Footprints, Moon } from "lucide-react";
 import { hoursMinutes } from "@/lib/format";
 
 /** Last 7 days at a glance, plus last night's sleep and today's steps. */
-export async function ProfileStats({ supabase, userId }: { supabase: SupabaseClient; userId: string }) {
+export async function ProfileStats({ supabase, userId, showHealth = true }: { supabase: SupabaseClient; userId: string; showHealth?: boolean }) {
   const since = new Date(Date.now() - 7 * 86400000).toISOString();
   const [{ data: acts }, { data: health }] = await Promise.all([
     supabase.from("activities").select("type, data").eq("user_id", userId).gte("performed_at", since),
@@ -30,7 +30,7 @@ export async function ProfileStats({ supabase, userId }: { supabase: SupabaseCli
           </div>
         ))}
       </div>
-      {h && (
+      {showHealth && h && (
         <div className="grid grid-cols-2 gap-3">
           <div className="card flex items-center gap-3 p-3">
             <Moon size={18} className="text-swim" />

@@ -1,0 +1,102 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import { requireUser } from "@/lib/supabase/server";
+import { viewerClock } from "@/lib/time";
+import { dayRange, maybePostDay, MAIN_MEALS } from "@/lib/macros";
+import type { Macros, MealSlot } from "@/lib/types";
+
+const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+const n = (v: unknown) => (v === null || v === undefined || v === "" || isNaN(Number(v)) ? null : Math.max(0, Math.round(Number(v))));
+
+function refresh() {
+  revalidatePath("/food");
+  revalidatePath("/me");
+  revalidatePath("/");
+}
+
+export async function saveTargets(t: { kcal: unknown; protein_g: unknown; carbs_g: unknown; fat_g: unknown }) {
+  const { supabase, user } = await requireUser();
+  const { error } = await supabase
+    .from("profiles")
+    .update({ target_kcal: n(t.kcal), target_protein_g: n(t.protein_g), target_carbs_g: n(t.carbs_g), target_fat_g: n(t.fat_g) })
+    .eq("id", user.id);
+  refresh();
+  return error ? { error: error.message } : { ok: true };
+}
+
+async function upsertDay(day: string, patch: Record<string, unknown>) {
+  const { supabase, user } = await requireUser();
+  const { data: cur } = await supabase.from("day_logs").select("*").eq("user_id", user.id).eq("day", day).maybeSingle();
+  const { error } = await supabase.from("day_logs").upsert({ skipped: [], ...(cur ?? {}), ...patch, user_id: user.id, day, updated_at: new Date().toISOString() });
+  if (error) return { error: error.message };
+  const { offset } = await viewerClock();
+  await maybePostDay(supabase, user.id, day, offset);
+  refresh();
+  return { ok: true };
+}
+
+export async function setSkipped(day: string, slot: string, skipped: boolean) {
+  if (!isDay(day) || !(MAIN_MEALS as readonly string[]).includes(slot)) return { error: "Bad request" };
+  const { supabase, user } = await requireUser();
+  const { data: cur } = await supabase.from("day_logs").select("skipped").eq("user_id", user.id).eq("day", day).maybeSingle();
+  const list = new Set<string>((cur?.skipped as string[]) ?? []);
+  if (skipped) list.add(slot);
+  else list.delete(slot);
+  return upsertDay(day, { skipped: [...list] });
+}
+
+/** Correct the day's totals by hand. Pass null to go back to adding up the meals. */
+export async function saveDayTotals(day: string, totals: Partial<Record<keyof Macros, unknown>> | null) {
+  if (!isDay(day)) return { error: "Bad request" };
+  return upsertDay(day, {
+    kcal: totals ? n(totals.kcal) : null,
+    protein_g: totals ? n(totals.protein_g) : null,
+    carbs_g: totals ? n(totals.carbs_g) : null,
+    fat_g: totals ? n(totals.fat_g) : null,
+  });
+}
+
+export async function saveSavedMeal(meal: { id?: string; name: string; kcal: unknown; protein_g: unknown; carbs_g: unknown; fat_g: unknown }) {
+  const { supabase, user } = await requireUser();
+  const row = { user_id: user.id, name: meal.name.trim().slice(0, 80) || "Meal", kcal: n(meal.kcal) ?? 0, protein_g: n(meal.protein_g) ?? 0, carbs_g: n(meal.carbs_g) ?? 0, fat_g: n(meal.fat_g) ?? 0 };
+  const { error } = meal.id ? await supabase.from("saved_meals").update(row).eq("id", meal.id).eq("user_id", user.id) : await supabase.from("saved_meals").insert(row);
+  refresh();
+  return error ? { error: error.message } : { ok: true };
+}
+
+export async function deleteSavedMeal(id: string) {
+  const { supabase, user } = await requireUser();
+  await supabase.from("saved_meals").delete().eq("id", id).eq("user_id", user.id);
+  refresh();
+}
+
+/** Drops a saved meal into a day. It counts toward your macros; it stays off the feed unless you share it. */
+export async function logSavedMeal(day: string, savedMealId: string, slot: MealSlot, share = false) {
+  if (!isDay(day)) return { error: "Bad request" };
+  const { supabase, user } = await requireUser();
+  const { data: m } = await supabase.from("saved_meals").select("*").eq("id", savedMealId).eq("user_id", user.id).single();
+  if (!m) return { error: "That saved meal is gone." };
+  const { offset, todayKey } = await viewerClock();
+  const hour = { breakfast: 8, lunch: 13, dinner: 19, snack: 16 }[slot];
+  const when = day === todayKey ? new Date() : new Date(dayRange(day, offset).start.getTime() + hour * 3600000);
+  const { error } = await supabase.from("activities").insert({
+    user_id: user.id,
+    type: "meal",
+    title: m.name,
+    is_private: !share,
+    performed_at: when.toISOString(),
+    data: { meal: slot, kcal: m.kcal, protein_g: m.protein_g, carbs_g: m.carbs_g, fat_g: m.fat_g, estimated: false, saved_meal_id: m.id },
+  });
+  if (error) return { error: error.message };
+  await maybePostDay(supabase, user.id, day, offset);
+  refresh();
+  return { ok: true };
+}
+
+export async function removeMeal(id: string, day: string) {
+  const { supabase, user } = await requireUser();
+  await supabase.from("activities").delete().eq("id", id).eq("user_id", user.id).eq("type", "meal");
+  const { offset } = await viewerClock();
+  if (isDay(day)) await maybePostDay(supabase, user.id, day, offset);
+  refresh();
+}

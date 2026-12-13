@@ -56,7 +56,7 @@ export default function LoginPage() {
   return (
     <main className="safe-top flex min-h-dvh flex-col justify-center px-6 py-10">
       <div className="mb-10">
-        <div className="font-display text-[44px] leading-none font-extrabold tracking-tight">
+        <div className="font-display text-[44px] leading-none font-bold tracking-tight">
           Pulse<span className="text-accent">.</span>
         </div>
         <p className="mt-3 text-[17px] text-mute">Train together. Share every lift, run, swim and meal with your people.</p>

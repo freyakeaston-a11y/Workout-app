@@ -4,6 +4,7 @@ import { Play, Target } from "lucide-react";
 import { requireUser } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { TemplateEditor } from "@/components/template-editor";
+import { ShareTemplate } from "@/components/share-template";
 import { colorOf } from "@/lib/colors";
 import { kg } from "@/lib/format";
 
@@ -12,13 +13,18 @@ export const dynamic = "force-dynamic";
 export default async function TemplatePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase, user } = await requireUser();
-  const { data: t } = await supabase.from("workout_templates").select("*").eq("id", id).eq("user_id", user.id).single();
+  const [{ data: t }, { data: rows }, { data: follows }] = await Promise.all([
+    supabase.from("workout_templates").select("*").eq("id", id).eq("user_id", user.id).single(),
+    supabase
+      .from("template_exercises")
+      .select("id, position, target_sets, target_reps, target_weight_kg, exercises(id, name, goal_weight_kg, goal_reps, goal_note)")
+      .eq("template_id", id)
+      .order("position"),
+    supabase.from("follows").select("follower_id, followee_id").eq("status", "accepted").or(`follower_id.eq.${user.id},followee_id.eq.${user.id}`),
+  ]);
   if (!t) notFound();
-  const { data: rows } = await supabase
-    .from("template_exercises")
-    .select("id, position, target_sets, target_reps, target_weight_kg, exercises(id, name, goal_weight_kg, goal_reps, goal_note)")
-    .eq("template_id", id)
-    .order("position");
+  const friendIds = [...new Set((follows ?? []).map((f) => (f.follower_id === user.id ? f.followee_id : f.follower_id)))];
+  const { data: friends } = friendIds.length ? await supabase.from("profiles").select("id, display_name, username").in("id", friendIds).order("display_name") : { data: [] };
   const exercises = (rows ?? []).map((r) => ({
     id: r.id,
     sets: r.target_sets,
@@ -79,6 +85,8 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
             );
           })}
         </section>
+
+        {exercises.length > 0 && <ShareTemplate templateId={t.id} friends={friends ?? []} />}
 
         <TemplateEditor templateId={t.id} name={t.name} color={t.color} items={exercises.map((e) => ({ id: e.id, name: e.exercise.name, sets: e.sets, reps: e.reps, weight: e.weight }))} />
       </div>

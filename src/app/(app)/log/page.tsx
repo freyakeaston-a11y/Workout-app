@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Coffee, Cookie, Footprints, Moon, Sandwich, UtensilsCrossed, Waves } from "lucide-react";
+import { ChevronRight, Coffee, Cookie, Footprints, Moon, Sandwich, Target, UtensilsCrossed, Waves } from "lucide-react";
 import { requireUser } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { NewTemplateButton } from "@/components/new-template-button";
@@ -64,15 +64,23 @@ export default async function LogPage() {
 
         <section>
           <h2 className="font-display mb-3 text-[18px] font-bold">Sleep and steps</h2>
-          <Link href="/me#health" className="card flex items-center gap-3 p-4">
+          <Link href="/health" className="card flex items-center gap-3 p-4">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-swim/15 text-swim"><Moon size={22} /></span>
-            <span className="flex-1 text-[15px]">Synced from your watch or ring, or add them yourself</span>
+            <span className="flex-1 text-[15px]">Steps, sleep and deep sleep from your ring or watch</span>
             <ChevronRight size={20} className="text-mute" />
           </Link>
         </section>
 
         <section>
           <h2 className="font-display mb-3 text-[18px] font-bold">Food</h2>
+          <Link href="/food" className="card mb-2 flex items-center gap-3 p-4">
+            <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-meal/15 text-meal"><Target size={22} /></span>
+            <span className="flex-1">
+              <span className="block text-[15px] font-semibold">Today&apos;s macros</span>
+              <span className="block text-[13px] text-mute">Meals, targets and saved meals</span>
+            </span>
+            <ChevronRight size={20} className="text-mute" />
+          </Link>
           <div className="grid grid-cols-4 gap-2">
             {meals.map(({ slot, label, icon: Icon }) => (
               <Link key={slot} href={`/log/meal?slot=${slot}`} className="card flex flex-col items-center gap-2 px-1 py-4 active:scale-[0.97]">

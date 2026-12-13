@@ -13,12 +13,13 @@ export const dynamic = "force-dynamic";
 
 export default async function FeedPage() {
   const { supabase, user } = await requireUser();
-  const { ids } = await circle(supabase, user.id);
+  const [{ ids }, { startOfDay, weekday: today, todayKey }, feed] = await Promise.all([
+    circle(supabase, user.id),
+    viewerClock(),
+    loadFeed(supabase, { limit: 30 }),
+  ]);
 
-  const { startOfDay, weekday: today, todayKey } = await viewerClock();
-
-  const [feed, { data: profs }, { data: todays }, { data: plans }, { data: unread }, { data: health }] = await Promise.all([
-    loadFeed(supabase, { limit: 40 }),
+  const [{ data: profs }, { data: todays }, { data: plans }, { data: unread }, { data: health }] = await Promise.all([
     supabase.from("profiles").select("id, username, display_name, avatar_path").in("id", ids),
     supabase.from("activities").select("user_id, type, title").in("user_id", ids).gte("performed_at", startOfDay.toISOString()),
     supabase.from("schedule_items").select("user_id, kind, label, workout_templates(name)").in("user_id", ids).eq("weekday", today),
@@ -34,7 +35,7 @@ export default async function FeedPage() {
   return (
     <div>
       <header className="sticky top-0 z-30 flex items-center justify-between bg-bg/85 px-4 pt-3 pb-3 backdrop-blur-xl">
-        <span className="font-display text-[28px] font-extrabold tracking-tight">
+        <span className="font-display text-[28px] font-bold tracking-tight">
           Pulse<span className="text-accent">.</span>
         </span>
         <Link href="/notifications" aria-label="Notifications" className="relative flex h-11 w-11 items-center justify-center rounded-full bg-raised">
@@ -54,7 +55,7 @@ export default async function FeedPage() {
           {people.map((p) => {
             const did = (todays ?? []).filter((a) => a.user_id === p.id);
             const planned = (plans ?? []).filter((s) => s.user_id === p.id);
-            const done = did.filter((a) => a.type !== "meal");
+            const done = did.filter((a) => ["workout", "run", "swim"].includes(a.type));
             const ring = done.length ? TYPE_STYLE[done[0]!.type as keyof typeof TYPE_STYLE].color : "var(--color-line)";
             const planText = planned
               .map((s) => (s.kind === "rest" ? "Rest day" : ((s.workout_templates as unknown as { name: string } | null)?.name ?? s.label ?? s.kind)))
@@ -82,7 +83,7 @@ export default async function FeedPage() {
       </section>
 
       {latest && (
-        <Link href="/me#health" className="mx-4 mb-4 grid grid-cols-2 gap-3">
+        <Link href="/health" className="mx-4 mb-4 grid grid-cols-2 gap-3">
           <div className="card flex items-center gap-3 p-4">
             <Moon size={20} className="text-swim" />
             <div>

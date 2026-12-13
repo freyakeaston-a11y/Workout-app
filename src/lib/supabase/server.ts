@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
@@ -21,13 +22,29 @@ export async function createClient() {
   );
 }
 
+export type SessionUser = { id: string; email?: string; user_metadata: Record<string, unknown> };
+
+/**
+ * The signed-in user, checked once per request (layout and page share it).
+ * getClaims verifies the session token locally when the project uses signing keys,
+ * so most taps don't wait on a round trip to Supabase's auth server.
+ */
+export const currentUser = cache(async () => {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const c = data?.claims;
+  const user: SessionUser | null = c?.sub
+    ? { id: c.sub, email: c.email as string | undefined, user_metadata: (c.user_metadata as Record<string, unknown>) ?? {} }
+    : null;
+  return { supabase, user };
+});
+
 /** The signed-in user, or a redirect to /login. */
 export async function requireUser() {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) {
+  const { supabase, user } = await currentUser();
+  if (!user) {
     const { redirect } = await import("next/navigation");
     redirect("/login");
   }
-  return { supabase, user: data.user! };
+  return { supabase, user: user! };
 }

@@ -5,8 +5,10 @@ import { enduranceLevelUps, workoutLevelUps } from "@/lib/levelups";
 import { notifyFollowers } from "@/lib/notify";
 import { ensureProfile } from "@/lib/profile";
 import type { MealData, RunData, SwimData } from "@/lib/types";
+import { dayKeyOf, maybePostDay } from "@/lib/macros";
+import { viewerClock } from "@/lib/time";
 
-type Saved = { id: string; levelUps: string[] } | { error: string };
+type Saved = { id: string; levelUps: string[]; weightUp?: boolean } | { error: string };
 
 /** Turns database errors into something a person can act on, instead of Next's hidden production error. */
 function friendly(err: unknown) {
@@ -18,7 +20,7 @@ function friendly(err: unknown) {
   return `Couldn't save: ${m}`;
 }
 
-async function safe(fn: () => Promise<{ id: string; levelUps: string[] }>): Promise<Saved> {
+async function safe(fn: () => Promise<{ id: string; levelUps: string[]; weightUp?: boolean }>): Promise<Saved> {
   try {
     return await fn();
   } catch (err) {
@@ -72,13 +74,13 @@ async function finish(
     await notifyFollowers(ctx.user.id, name, ctx.id, `${summary}${extra}`);
   }
   revalidatePath("/");
-  return { id: ctx.id, levelUps: levelUps.map((l) => l.label) };
+  return { id: ctx.id, levelUps: levelUps.map((l) => l.label), weightUp: levelUps.some((l) => l.kind === "heaviest_weight") };
 }
 
 async function saveWorkoutImpl(input: Common & {
   template_id?: string | null;
   duration_min?: number;
-  exercises: { exercise_id: string; name: string; sets: { reps: number; weight_kg: number }[] }[];
+  exercises: { exercise_id: string; name: string; feel?: "easy" | "doable" | "hard" | null; sets: { reps: number; weight_kg: number }[] }[];
 }) {
   const ctx = await insertActivity("workout", input, { template_id: input.template_id ?? null, duration_min: input.duration_min ?? null });
   const sets = input.exercises.flatMap((e) =>
@@ -89,13 +91,14 @@ async function saveWorkoutImpl(input: Common & {
         user_id: ctx.user.id,
         exercise_id: e.exercise_id,
         exercise_name: e.name,
+        feel: e.feel && ["easy", "doable", "hard"].includes(e.feel) ? e.feel : null,
         set_number: i + 1,
         reps: Math.round(s.reps),
         weight_kg: Math.max(0, s.weight_kg || 0),
       })),
   );
   if (sets.length) {
-    const { error } = await ctx.supabase.from("workout_sets").insert(sets.map((s) => ({ activity_id: s.activity_id, user_id: s.user_id, exercise_id: s.exercise_id, set_number: s.set_number, reps: s.reps, weight_kg: s.weight_kg })));
+    const { error } = await ctx.supabase.from("workout_sets").insert(sets.map((s) => ({ activity_id: s.activity_id, user_id: s.user_id, exercise_id: s.exercise_id, set_number: s.set_number, reps: s.reps, weight_kg: s.weight_kg, feel: s.feel })));
     if (error) throw new Error(error.message);
   }
   const ups = await workoutLevelUps(ctx.supabase, ctx.user.id, ctx.id, sets);
@@ -138,7 +141,12 @@ async function saveMealImpl(input: Common & MealData) {
     estimated: !!input.estimated,
   };
   const ctx = await insertActivity("meal", input, data);
-  return finish(ctx, input.is_private, `posted ${data.meal}`, []);
+  const res = await finish(ctx, input.is_private, `posted ${data.meal}`, []);
+  // Adding this meal may complete a day on target, which posts to the feed.
+  const { offset } = await viewerClock();
+  await maybePostDay(ctx.supabase, ctx.user.id, dayKeyOf(input.performed_at || new Date(), offset), offset).catch(console.error);
+  revalidatePath("/food");
+  return res;
 }
 
 export async function deleteActivity(id: string) {
@@ -147,6 +155,7 @@ export async function deleteActivity(id: string) {
   await supabase.from("activities").delete().eq("id", id).eq("user_id", user.id);
   if (data?.photo_path) await supabase.storage.from("photos").remove([data.photo_path]);
   revalidatePath("/");
+  revalidatePath("/food");
 }
 
 export async function setActivityPrivate(id: string, isPrivate: boolean) {
