@@ -1,10 +1,11 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Lock, MoreHorizontal, Trash2, Unlock } from "lucide-react";
+import Link from "next/link";
+import { Lock, MoreHorizontal, Pencil, Trash2, Unlock } from "lucide-react";
 import { deleteActivity, setActivityPrivate } from "@/app/actions/log";
 
-export function OwnerMenu({ id, isPrivate }: { id: string; isPrivate: boolean }) {
+export function OwnerMenu({ id, isPrivate, editable = true }: { id: string; isPrivate: boolean; editable?: boolean }) {
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [, start] = useTransition();
@@ -16,6 +17,11 @@ export function OwnerMenu({ id, isPrivate }: { id: string; isPrivate: boolean })
       </button>
       {open && (
         <div className="card absolute top-12 right-0 z-40 w-56 overflow-hidden p-1 shadow-2xl">
+          {editable && (
+            <Link href={`/activity/${id}/edit`} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left active:bg-raised">
+              <Pencil size={18} /> Edit details or date
+            </Link>
+          )}
           <button
             className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left active:bg-raised"
             onClick={() => start(async () => { await setActivityPrivate(id, !isPrivate); setOpen(false); })}
