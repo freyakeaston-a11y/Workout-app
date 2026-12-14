@@ -22,11 +22,12 @@ const MACRO_LABELS = [
   ["protein_g", "Protein", "g"],
   ["carbs_g", "Carbs", "g"],
   ["fat_g", "Fat", "g"],
+  ["fibre_g", "Fibre", "g"],
 ] as const;
 
 function MacroVsTarget({ totals, targets }: { totals: Record<string, number>; targets: Targets }) {
   return (
-    <div className="grid grid-cols-4 gap-3">
+    <div className="grid grid-cols-5 gap-2">
       {MACRO_LABELS.map(([k, label, unit]) => (
         <div key={k} className="min-w-0">
           <div className="text-[11px] text-mute">{label}</div>
@@ -134,6 +135,7 @@ function Stats({ item }: { item: FeedItem }) {
         <Stat label="Protein" value={`${d.protein_g}g`} />
         <Stat label="Carbs" value={`${d.carbs_g}g`} />
         <Stat label="Fat" value={`${d.fat_g}g`} />
+        <Stat label="Fibre" value={d.fibre_g != null ? `${d.fibre_g}g` : "–"} />
       </div>
     );
   }

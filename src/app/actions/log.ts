@@ -148,6 +148,7 @@ async function saveMealImpl(input: Common & MealData) {
     protein_g: n(input.protein_g),
     carbs_g: n(input.carbs_g),
     fat_g: n(input.fat_g),
+    fibre_g: n(input.fibre_g ?? 0),
     estimated: !!input.estimated,
   };
   const ctx = await insertActivity("meal", input, data);
@@ -197,7 +198,7 @@ type EditInput = {
   title: string;
   notes: string;
   performed_at: string;
-  meal?: { meal: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number };
+  meal?: { meal: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number; fibre_g?: number };
   run?: { distance_km: number; duration_s: number; route_note: string };
   swim?: { pool_length_m: number; lengths: number; duration_s: number };
   activity?: { minutes: number; intensity: string };
@@ -215,7 +216,7 @@ export async function updateActivity(id: string, input: EditInput): Promise<{ ok
     let data = a.data as Record<string, unknown>;
     if (a.type === "meal" && input.meal) {
       const slot = ["breakfast", "lunch", "dinner", "snack"].includes(input.meal.meal) ? input.meal.meal : data.meal;
-      data = { ...data, meal: slot, kcal: Math.round(n(input.meal.kcal)), protein_g: Math.round(n(input.meal.protein_g)), carbs_g: Math.round(n(input.meal.carbs_g)), fat_g: Math.round(n(input.meal.fat_g)), estimated: false };
+      data = { ...data, meal: slot, kcal: Math.round(n(input.meal.kcal)), protein_g: Math.round(n(input.meal.protein_g)), carbs_g: Math.round(n(input.meal.carbs_g)), fat_g: Math.round(n(input.meal.fat_g)), fibre_g: Math.round(n(input.meal.fibre_g ?? 0)), estimated: false };
     }
     if (a.type === "run" && input.run) data = { ...data, distance_km: n(input.run.distance_km), duration_s: Math.round(n(input.run.duration_s)), route_note: input.run.route_note.trim().slice(0, 300) || undefined };
     if (a.type === "swim" && input.swim) data = { ...data, pool_length_m: Math.max(1, n(input.swim.pool_length_m)), lengths: Math.round(n(input.swim.lengths)), duration_s: Math.round(n(input.swim.duration_s)) };

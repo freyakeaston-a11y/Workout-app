@@ -12,10 +12,11 @@ export type MealData = {
   protein_g: number;
   carbs_g: number;
   fat_g: number;
+  fibre_g?: number;
   estimated: boolean;
 };
-export type Macros = { kcal: number; protein_g: number; carbs_g: number; fat_g: number };
-export type Targets = { kcal: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null };
+export type Macros = { kcal: number; protein_g: number; carbs_g: number; fat_g: number; fibre_g: number };
+export type Targets = { kcal: number | null; protein_g: number | null; carbs_g: number | null; fat_g: number | null; fibre_g: number | null };
 /** A day you hit your macros. */
 export type MacrosDayData = { day: string; totals: Macros; targets: Targets; skipped: string[] };
 /** Weekly macro summary. */

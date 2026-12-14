@@ -20,7 +20,7 @@ export function EditActivity({ activity, sets: initialSets }: { activity: Activi
   const [title, setTitle] = useState(activity.title);
   const [notes, setNotes] = useState(activity.notes);
   const [when, setWhen] = useState(toLocal(activity.performed_at));
-  const [meal, setMeal] = useState({ meal: String(d.meal ?? "lunch"), kcal: String(d.kcal ?? ""), protein_g: String(d.protein_g ?? ""), carbs_g: String(d.carbs_g ?? ""), fat_g: String(d.fat_g ?? "") });
+  const [meal, setMeal] = useState({ meal: String(d.meal ?? "lunch"), kcal: String(d.kcal ?? ""), protein_g: String(d.protein_g ?? ""), carbs_g: String(d.carbs_g ?? ""), fat_g: String(d.fat_g ?? ""), fibre_g: String(d.fibre_g ?? "") });
   const [run, setRun] = useState({ distance_km: String(d.distance_km ?? ""), time: d.duration_s ? duration(Number(d.duration_s)) : "", route_note: String(d.route_note ?? "") });
   const [act, setAct] = useState({ minutes: String(d.minutes ?? ""), intensity: String(d.intensity ?? "moderate") });
   const [swim, setSwim] = useState({ pool_length_m: String(d.pool_length_m ?? "25"), lengths: String(d.lengths ?? ""), time: d.duration_s ? duration(Number(d.duration_s)) : "" });
@@ -41,7 +41,7 @@ export function EditActivity({ activity, sets: initialSets }: { activity: Activi
             title,
             notes,
             performed_at: new Date(when).toISOString(),
-            meal: activity.type === "meal" ? { meal: meal.meal, kcal: Number(meal.kcal), protein_g: Number(meal.protein_g), carbs_g: Number(meal.carbs_g), fat_g: Number(meal.fat_g) } : undefined,
+            meal: activity.type === "meal" ? { meal: meal.meal, kcal: Number(meal.kcal), protein_g: Number(meal.protein_g), carbs_g: Number(meal.carbs_g), fat_g: Number(meal.fat_g), fibre_g: Number(meal.fibre_g) || 0 } : undefined,
             run: activity.type === "run" ? { distance_km: Number(run.distance_km.replace(",", ".")), duration_s: parseDuration(run.time) || 0, route_note: run.route_note } : undefined,
             swim: activity.type === "swim" ? { pool_length_m: Number(swim.pool_length_m), lengths: Number(swim.lengths), duration_s: parseDuration(swim.time) || 0 } : undefined,
             activity: activity.type === "activity" ? { minutes: Number(act.minutes) || 0, intensity: act.intensity } : undefined,
@@ -68,10 +68,10 @@ export function EditActivity({ activity, sets: initialSets }: { activity: Activi
               <button key={s} type="button" onClick={() => setMeal({ ...meal, meal: s })} className={`h-9 rounded-md text-[12px] font-semibold capitalize ${meal.meal === s ? "bg-meal text-bg" : "text-mute"}`}>{s}</button>
             ))}
           </div>
-          <div className="grid grid-cols-4 gap-2">
-            {(["kcal", "protein_g", "carbs_g", "fat_g"] as const).map((k) => (
+          <div className="grid grid-cols-5 gap-1.5">
+            {(["kcal", "protein_g", "carbs_g", "fat_g", "fibre_g"] as const).map((k) => (
               <label key={k} className="text-[11px] text-mute">
-                {{ kcal: "kcal", protein_g: "Protein g", carbs_g: "Carbs g", fat_g: "Fat g" }[k]}
+                {{ kcal: "kcal", protein_g: "Protein g", carbs_g: "Carbs g", fat_g: "Fat g", fibre_g: "Fibre g" }[k]}
                 <input className="field tabular mt-1 px-2 text-center" inputMode="numeric" value={meal[k]} onChange={(e) => setMeal({ ...meal, [k]: e.target.value })} />
               </label>
             ))}

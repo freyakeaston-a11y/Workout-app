@@ -8,8 +8,8 @@ import type { Macros, MacrosDayData, MealSlot, Targets, WeekData } from "@/lib/t
 export const MAIN_MEALS = ["breakfast", "lunch", "dinner"] as const;
 /** How close to a target counts as hitting it. */
 export const TOLERANCE = 0.1;
-const KEYS = ["kcal", "protein_g", "carbs_g", "fat_g"] as const;
-const ZERO: Macros = { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
+export const KEYS = ["kcal", "protein_g", "carbs_g", "fat_g", "fibre_g"] as const;
+const ZERO: Macros = { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fibre_g: 0 };
 
 export type DayMeal = { id: string; title: string; slot: MealSlot; performed_at: string; is_private: boolean } & Macros;
 export type DayView = {
@@ -50,7 +50,7 @@ export function mondayOf(day: string) {
 
 export function targetsOf(p: Record<string, unknown> | null | undefined): Targets {
   const n = (v: unknown) => (v == null || Number(v) <= 0 ? null : Number(v));
-  return { kcal: n(p?.target_kcal), protein_g: n(p?.target_protein_g), carbs_g: n(p?.target_carbs_g), fat_g: n(p?.target_fat_g) };
+  return { kcal: n(p?.target_kcal), protein_g: n(p?.target_protein_g), carbs_g: n(p?.target_carbs_g), fat_g: n(p?.target_fat_g), fibre_g: n(p?.target_fibre_g) };
 }
 
 export function hasTargets(t: Targets) {
@@ -60,11 +60,12 @@ export function hasTargets(t: Targets) {
 /** Every target you've set is within 10%. */
 export function hitTargets(totals: Macros, t: Targets) {
   if (!hasTargets(t)) return false;
-  return KEYS.every((k) => t[k] == null || Math.abs(totals[k] - t[k]!) <= t[k]! * TOLERANCE);
+  // Fibre is a minimum: more is fine.
+  return KEYS.every((k) => t[k] == null || (k === "fibre_g" ? totals[k] >= t[k]! * (1 - TOLERANCE) : Math.abs(totals[k] - t[k]!) <= t[k]! * TOLERANCE));
 }
 
 function sum(meals: Macros[]): Macros {
-  return meals.reduce((a, m) => ({ kcal: a.kcal + m.kcal, protein_g: a.protein_g + m.protein_g, carbs_g: a.carbs_g + m.carbs_g, fat_g: a.fat_g + m.fat_g }), { ...ZERO });
+  return meals.reduce((a, m) => ({ kcal: a.kcal + m.kcal, protein_g: a.protein_g + m.protein_g, carbs_g: a.carbs_g + m.carbs_g, fat_g: a.fat_g + m.fat_g, fibre_g: a.fibre_g + m.fibre_g }), { ...ZERO });
 }
 
 function mealOf(row: { id: string; title: string; performed_at: string; is_private: boolean; data: Record<string, unknown> }): DayMeal {
@@ -79,6 +80,7 @@ function mealOf(row: { id: string; title: string; performed_at: string; is_priva
     protein_g: Number(d.protein_g) || 0,
     carbs_g: Number(d.carbs_g) || 0,
     fat_g: Number(d.fat_g) || 0,
+    fibre_g: Number(d.fibre_g) || 0,
   };
 }
 
@@ -97,7 +99,7 @@ export async function loadDay(client: SupabaseClient, userId: string, day: strin
   const [{ data: acts }, { data: log }, { data: prof }, { data: post }] = await Promise.all([
     client.from("activities").select("id, title, performed_at, is_private, data").eq("user_id", userId).eq("type", "meal").gte("performed_at", start.toISOString()).lt("performed_at", end.toISOString()).order("performed_at"),
     client.from("day_logs").select("*").eq("user_id", userId).eq("day", day).maybeSingle(),
-    client.from("profiles").select("target_kcal, target_protein_g, target_carbs_g, target_fat_g").eq("id", userId).single(),
+    client.from("profiles").select("target_kcal, target_protein_g, target_carbs_g, target_fat_g, target_fibre_g").eq("id", userId).single(),
     client.from("activities").select("id").eq("user_id", userId).eq("type", "macros").eq("data->>day", day).limit(1),
   ]);
   return buildDay(day, (acts ?? []).map(mealOf), log, targetsOf(prof), !!post?.length);
@@ -136,7 +138,7 @@ export async function loadDays(client: SupabaseClient, userId: string, firstDay:
   const [{ data: acts }, { data: logs }, { data: prof }, { data: posts }] = await Promise.all([
     client.from("activities").select("id, title, performed_at, is_private, data").eq("user_id", userId).eq("type", "meal").gte("performed_at", from.toISOString()).lt("performed_at", to.toISOString()),
     client.from("day_logs").select("*").eq("user_id", userId).gte("day", days[0]!).lte("day", days[n - 1]!),
-    client.from("profiles").select("target_kcal, target_protein_g, target_carbs_g, target_fat_g").eq("id", userId).single(),
+    client.from("profiles").select("target_kcal, target_protein_g, target_carbs_g, target_fat_g, target_fibre_g").eq("id", userId).single(),
     client.from("activities").select("data").eq("user_id", userId).eq("type", "macros").gte("performed_at", from.toISOString()).lt("performed_at", to.toISOString()),
   ]);
   const targets = targetsOf(prof);
@@ -160,8 +162,8 @@ export function summarize(weekStart: string, week: DayView[]): WeekData {
     week_start: weekStart,
     days_hit: week.filter((d) => d.hit).length,
     days_logged: logged.length,
-    average: { kcal: avg("kcal"), protein_g: avg("protein_g"), carbs_g: avg("carbs_g"), fat_g: avg("fat_g") },
-    targets: week[0]?.targets ?? { kcal: null, protein_g: null, carbs_g: null, fat_g: null },
+    average: { kcal: avg("kcal"), protein_g: avg("protein_g"), carbs_g: avg("carbs_g"), fat_g: avg("fat_g"), fibre_g: avg("fibre_g") },
+    targets: week[0]?.targets ?? { kcal: null, protein_g: null, carbs_g: null, fat_g: null, fibre_g: null },
     hit_days: week.filter((d) => d.hit).map((d) => d.day),
   };
 }

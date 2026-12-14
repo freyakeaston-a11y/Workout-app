@@ -13,6 +13,7 @@ const KEYS = [
   ["protein_g", "Protein", "g"],
   ["carbs_g", "Carbs", "g"],
   ["fat_g", "Fat", "g"],
+  ["fibre_g", "Fibre", "g"],
 ] as const;
 const SLOTS: { slot: MealSlot; label: string; main: boolean }[] = [
   { slot: "breakfast", label: "Breakfast", main: true },
@@ -21,9 +22,10 @@ const SLOTS: { slot: MealSlot; label: string; main: boolean }[] = [
   { slot: "snack", label: "Snacks", main: false },
 ];
 
-function tone(value: number, target: number | null) {
+function tone(value: number, target: number | null, minimum = false) {
   if (target == null) return "var(--color-ink)";
   const r = value / target;
+  if (minimum) return r >= 0.9 ? "var(--color-accent)" : "var(--color-meal)";
   if (Math.abs(1 - r) <= 0.1) return "var(--color-accent)";
   return r < 1 ? "var(--color-meal)" : "var(--color-danger)";
 }
@@ -72,7 +74,7 @@ export function FoodDay({ view, saved }: { view: DayView; saved: Saved[] }) {
 
         {editing ? (
           <div className="space-y-3">
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-5 gap-1.5">
               {KEYS.map(([k, l]) => (
                 <label key={k} className="text-[11px] text-mute">
                   {l}
@@ -97,13 +99,13 @@ export function FoodDay({ view, saved }: { view: DayView; saved: Saved[] }) {
                   <div className="flex items-baseline justify-between text-[14px]">
                     <span className="text-mute">{l}</span>
                     <span className="tabular font-semibold">
-                      <span style={{ color: tone(v, t) }}>{v}</span>
+                      <span style={{ color: tone(v, t, k === "fibre_g") }}>{v}</span>
                       {t != null && <span className="text-mute"> / {t}</span>} {unit}
                     </span>
                   </div>
                   {t != null && (
                     <div className="mt-1.5 h-1.5 rounded-full bg-raised">
-                      <div className="h-1.5 rounded-full transition-all" style={{ width: `${pct}%`, background: tone(v, t) }} />
+                      <div className="h-1.5 rounded-full transition-all" style={{ width: `${pct}%`, background: tone(v, t, k === "fibre_g") }} />
                     </div>
                   )}
                 </div>
@@ -139,7 +141,7 @@ export function FoodDay({ view, saved }: { view: DayView; saved: Saved[] }) {
                   <li key={m.id} className="flex items-center gap-3 py-2">
                     <Link href={`/activity/${m.id}`} className="min-w-0 flex-1">
                       <div className="truncate text-[14px]">{m.title}</div>
-                      <div className="tabular text-[12px] text-mute">{m.kcal} kcal · P {m.protein_g} · C {m.carbs_g} · F {m.fat_g}</div>
+                      <div className="tabular text-[12px] text-mute">{m.kcal} kcal · P {m.protein_g} · C {m.carbs_g} · F {m.fat_g} · Fi {m.fibre_g}</div>
                     </Link>
                     <button aria-label={`Remove ${m.title}`} disabled={pending} onClick={() => run(() => removeMeal(m.id, view.day))} className="flex h-8 w-8 items-center justify-center rounded-full text-mute active:bg-raised">
                       <X size={16} />

@@ -158,7 +158,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                 {m.meals.length > 0 && (
                   <div className="tabular text-[12px] text-mute">
                     <span className="font-semibold text-ink">{m.totals.kcal}</span>
-                    {m.targets.kcal ? ` / ${m.targets.kcal}` : ""} kcal · P {m.totals.protein_g}g · C {m.totals.carbs_g}g · F {m.totals.fat_g}g{m.hit ? " · on target" : ""}
+                    {m.targets.kcal ? ` / ${m.targets.kcal}` : ""} kcal · P {m.totals.protein_g}g · C {m.totals.carbs_g}g · F {m.totals.fat_g}g · Fibre {m.totals.fibre_g}g{m.hit ? " · on target" : ""}
                   </div>
                 )}
               </div>

@@ -61,8 +61,9 @@ export function sleepScoreOf(h: { sleep_score?: number | null; sleep_minutes?: n
 
 function macroScore(v: DayView) {
   if (!hasTargets(v.targets) || (!v.meals.length && !v.override)) return null;
-  const keys = (["kcal", "protein_g", "carbs_g", "fat_g"] as const).filter((k) => v.targets[k]);
-  const closeness = keys.map((k) => Math.max(0, 1 - Math.abs(v.totals[k] - v.targets[k]!) / v.targets[k]!));
+  const keys = (["kcal", "protein_g", "carbs_g", "fat_g", "fibre_g"] as const).filter((k) => v.targets[k]);
+  // Fibre is a minimum: reaching it is full marks.
+  const closeness = keys.map((k) => (k === "fibre_g" ? Math.min(1, v.totals[k] / v.targets[k]!) : Math.max(0, 1 - Math.abs(v.totals[k] - v.targets[k]!) / v.targets[k]!)));
   return Math.round((100 * closeness.reduce((a, b) => a + b, 0)) / keys.length);
 }
 

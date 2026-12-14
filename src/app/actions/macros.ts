@@ -10,6 +10,7 @@ const Estimate = z.object({
   protein_g: z.number(),
   carbs_g: z.number(),
   fat_g: z.number(),
+  fibre_g: z.number().describe("Dietary fibre in grams"),
   confidence: z.enum(["low", "medium", "high"]),
   note: z.string().describe("One sentence on what the estimate assumes, e.g. portion size"),
 });
@@ -30,7 +31,7 @@ export async function estimateMacros(input: { imageBase64?: string; mediaType?: 
   content.push({
     type: "text",
     text:
-      `Estimate the nutrition for this whole meal as served (one person's portion).` +
+      `Estimate the calories, protein, carbs, fat and fibre for this whole meal as served (one person's portion).` +
       (input.description?.trim() ? `\nWhat the person says about it: ${input.description.trim().slice(0, 500)}` : "") +
       `\nGive realistic numbers for restaurant portions where relevant.`,
   });
@@ -50,7 +51,7 @@ export async function estimateMacros(input: { imageBase64?: string; mediaType?: 
     if (res.stop_reason === "refusal" || !res.parsed_output) return { error: "Couldn't estimate this one. Try adding a description." };
     const e = res.parsed_output;
     const r = (n: number) => Math.max(0, Math.round(n));
-    return { estimate: { ...e, kcal: r(e.kcal), protein_g: r(e.protein_g), carbs_g: r(e.carbs_g), fat_g: r(e.fat_g) } };
+    return { estimate: { ...e, kcal: r(e.kcal), protein_g: r(e.protein_g), carbs_g: r(e.carbs_g), fat_g: r(e.fat_g), fibre_g: r(e.fibre_g) } };
   } catch (err) {
     if (err instanceof Anthropic.RateLimitError) return { error: "Too many estimates right now. Try again in a minute." };
     if (err instanceof Anthropic.AuthenticationError) return { error: "The Anthropic API key isn't valid." };

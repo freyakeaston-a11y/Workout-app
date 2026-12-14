@@ -14,11 +14,11 @@ function refresh() {
   revalidatePath("/");
 }
 
-export async function saveTargets(t: { kcal: unknown; protein_g: unknown; carbs_g: unknown; fat_g: unknown }) {
+export async function saveTargets(t: { kcal: unknown; protein_g: unknown; carbs_g: unknown; fat_g: unknown; fibre_g?: unknown }) {
   const { supabase, user } = await requireUser();
   const { error } = await supabase
     .from("profiles")
-    .update({ target_kcal: n(t.kcal), target_protein_g: n(t.protein_g), target_carbs_g: n(t.carbs_g), target_fat_g: n(t.fat_g) })
+    .update({ target_kcal: n(t.kcal), target_protein_g: n(t.protein_g), target_carbs_g: n(t.carbs_g), target_fat_g: n(t.fat_g), target_fibre_g: n(t.fibre_g) })
     .eq("id", user.id);
   refresh();
   return error ? { error: error.message } : { ok: true };
@@ -53,12 +53,13 @@ export async function saveDayTotals(day: string, totals: Partial<Record<keyof Ma
     protein_g: totals ? n(totals.protein_g) : null,
     carbs_g: totals ? n(totals.carbs_g) : null,
     fat_g: totals ? n(totals.fat_g) : null,
+    fibre_g: totals ? n(totals.fibre_g) : null,
   });
 }
 
-export async function saveSavedMeal(meal: { id?: string; name: string; kcal: unknown; protein_g: unknown; carbs_g: unknown; fat_g: unknown }) {
+export async function saveSavedMeal(meal: { id?: string; name: string; kcal: unknown; protein_g: unknown; carbs_g: unknown; fat_g: unknown; fibre_g?: unknown }) {
   const { supabase, user } = await requireUser();
-  const row = { user_id: user.id, name: meal.name.trim().slice(0, 80) || "Meal", kcal: n(meal.kcal) ?? 0, protein_g: n(meal.protein_g) ?? 0, carbs_g: n(meal.carbs_g) ?? 0, fat_g: n(meal.fat_g) ?? 0 };
+  const row = { user_id: user.id, name: meal.name.trim().slice(0, 80) || "Meal", kcal: n(meal.kcal) ?? 0, protein_g: n(meal.protein_g) ?? 0, carbs_g: n(meal.carbs_g) ?? 0, fat_g: n(meal.fat_g) ?? 0, fibre_g: n(meal.fibre_g) ?? 0 };
   const { error } = meal.id ? await supabase.from("saved_meals").update(row).eq("id", meal.id).eq("user_id", user.id) : await supabase.from("saved_meals").insert(row);
   refresh();
   return error ? { error: error.message } : { ok: true };
@@ -85,7 +86,7 @@ export async function logSavedMeal(day: string, savedMealId: string, slot: MealS
     title: m.name,
     is_private: !share,
     performed_at: when.toISOString(),
-    data: { meal: slot, kcal: m.kcal, protein_g: m.protein_g, carbs_g: m.carbs_g, fat_g: m.fat_g, estimated: false, saved_meal_id: m.id },
+    data: { meal: slot, kcal: m.kcal, protein_g: m.protein_g, carbs_g: m.carbs_g, fat_g: m.fat_g, fibre_g: Number(m.fibre_g) || 0, estimated: false, saved_meal_id: m.id },
   });
   if (error) return { error: error.message };
   await maybePostDay(supabase, user.id, day, offset);
@@ -136,7 +137,7 @@ export async function shareMeal(activityId: string, friendIds: string[]): Promis
     if (!copy) continue;
     const { data: existing } = await admin.from("saved_meals").select("id").eq("user_id", fid).ilike("name", meal.title).limit(1);
     if (!existing?.length) {
-      await admin.from("saved_meals").insert({ user_id: fid, name: meal.title, kcal: Number(d.kcal) || 0, protein_g: Number(d.protein_g) || 0, carbs_g: Number(d.carbs_g) || 0, fat_g: Number(d.fat_g) || 0 });
+      await admin.from("saved_meals").insert({ user_id: fid, name: meal.title, kcal: Number(d.kcal) || 0, protein_g: Number(d.protein_g) || 0, carbs_g: Number(d.carbs_g) || 0, fat_g: Number(d.fat_g) || 0, fibre_g: Number(d.fibre_g) || 0 });
     }
     const { data: fp } = await admin.from("profiles").select("tz_offset").eq("id", fid).single();
     await maybePostDay(admin, fid, dayKeyOf(meal.performed_at, fp?.tz_offset ?? 0), fp?.tz_offset ?? 0).catch(() => null);

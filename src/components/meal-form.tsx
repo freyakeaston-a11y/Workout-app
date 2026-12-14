@@ -10,14 +10,14 @@ import type { MealSlot } from "@/lib/types";
 
 const SLOTS: MealSlot[] = ["breakfast", "lunch", "dinner", "snack"];
 
-type Saved = { id: string; name: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number };
+type Saved = { id: string; name: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number; fibre_g?: number };
 
 export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], friends = [], defaultPrivate = false }: { initialSlot: MealSlot; initialWhen?: string; returnTo?: string; saved?: Saved[]; friends?: { id: string; display_name: string }[]; defaultPrivate?: boolean }) {
   const router = useRouter();
   const [slot, setSlot] = useState<MealSlot>(initialSlot);
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
-  const [m, setM] = useState({ kcal: "", protein_g: "", carbs_g: "", fat_g: "" });
+  const [m, setM] = useState({ kcal: "", protein_g: "", carbs_g: "", fat_g: "", fibre_g: "" });
   const [estimated, setEstimated] = useState(false);
   const [estimateNote, setEstimateNote] = useState<string | null>(null);
   const [when, setWhen] = useState(() => initialWhen ?? localNow());
@@ -42,7 +42,7 @@ export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], frien
     }
     setPicked(s.id);
     setTitle(s.name);
-    setM({ kcal: String(s.kcal), protein_g: String(s.protein_g), carbs_g: String(s.carbs_g), fat_g: String(s.fat_g) });
+    setM({ kcal: String(s.kcal), protein_g: String(s.protein_g), carbs_g: String(s.carbs_g), fat_g: String(s.fat_g), fibre_g: String(s.fibre_g ?? 0) });
     setEstimated(false);
     setKeep(false);
   };
@@ -59,7 +59,7 @@ export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], frien
       if ("error" in r && r.error) return setError(r.error);
       if ("estimate" in r && r.estimate) {
         const e = r.estimate;
-        setM({ kcal: String(e.kcal), protein_g: String(e.protein_g), carbs_g: String(e.carbs_g), fat_g: String(e.fat_g) });
+        setM({ kcal: String(e.kcal), protein_g: String(e.protein_g), carbs_g: String(e.carbs_g), fat_g: String(e.fat_g), fibre_g: String(e.fibre_g ?? 0) });
         if (!title) setTitle(e.dish);
         setEstimated(true);
         setEstimateNote(`${e.note} (${e.confidence} confidence)`);
@@ -86,11 +86,12 @@ export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], frien
               protein_g: Number(m.protein_g) || 0,
               carbs_g: Number(m.carbs_g) || 0,
               fat_g: Number(m.fat_g) || 0,
+              fibre_g: Number(m.fibre_g) || 0,
               estimated,
             });
             if ("error" in r) return setError(r.error);
             if (shareWith.length) await shareMeal(r.id, shareWith);
-            if (keep && !picked) await saveSavedMeal({ name: title || slot, kcal: m.kcal, protein_g: m.protein_g, carbs_g: m.carbs_g, fat_g: m.fat_g });
+            if (keep && !picked) await saveSavedMeal({ name: title || slot, kcal: m.kcal, protein_g: m.protein_g, carbs_g: m.carbs_g, fat_g: m.fat_g, fibre_g: m.fibre_g });
             router.push(returnTo ?? `/activity/${r.id}`);
           } catch (err) {
             setError((err as Error).message);
@@ -148,13 +149,14 @@ export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], frien
             <Sparkles size={15} /> {estimating ? "Estimating…" : "Estimate for me"}
           </button>
         </div>
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-5 gap-1.5">
           {(
             [
               ["kcal", "kcal"],
               ["protein_g", "Protein g"],
               ["carbs_g", "Carbs g"],
               ["fat_g", "Fat g"],
+              ["fibre_g", "Fibre g"],
             ] as const
           ).map(([k, label]) => (
             <label key={k} className="text-[11px] text-mute">

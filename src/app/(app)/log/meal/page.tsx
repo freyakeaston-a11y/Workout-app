@@ -14,7 +14,7 @@ export default async function MealPage({ searchParams }: { searchParams: Promise
   const s = (SLOTS.includes(slot ?? "") ? slot : "lunch") as MealSlot;
   const [{ todayKey }, { supabase, user }] = await Promise.all([viewerClock(), requireUser()]);
   const friendsP = friendsOf(supabase, user.id);
-  const { data: saved } = await supabase.from("saved_meals").select("id, name, kcal, protein_g, carbs_g, fat_g").eq("user_id", user.id).is("archived_at", null).order("name");
+  const { data: saved } = await supabase.from("saved_meals").select("id, name, kcal, protein_g, carbs_g, fat_g, fibre_g").eq("user_id", user.id).is("archived_at", null).order("name");
   const otherDay = day && /^\d{4}-\d{2}-\d{2}$/.test(day) && day !== todayKey ? day : null;
   return (
     <div>

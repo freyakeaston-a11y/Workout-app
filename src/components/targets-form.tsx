@@ -8,6 +8,7 @@ const FIELDS = [
   ["protein_g", "Protein g"],
   ["carbs_g", "Carbs g"],
   ["fat_g", "Fat g"],
+  ["fibre_g", "Fibre g"],
 ] as const;
 
 export function TargetsForm({ targets }: { targets: Targets }) {
@@ -20,12 +21,12 @@ export function TargetsForm({ targets }: { targets: Targets }) {
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
-          const r = await saveTargets({ kcal: f.kcal, protein_g: f.protein_g, carbs_g: f.carbs_g, fat_g: f.fat_g });
+          const r = await saveTargets({ kcal: f.kcal, protein_g: f.protein_g, carbs_g: f.carbs_g, fat_g: f.fat_g, fibre_g: f.fibre_g });
           setMsg("error" in r ? r.error ?? null : "Saved.");
         });
       }}
     >
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-5 gap-1.5">
         {FIELDS.map(([k, label]) => (
           <label key={k} className="text-[11px] text-mute">
             {label}
@@ -37,7 +38,7 @@ export function TargetsForm({ targets }: { targets: Targets }) {
         <button className="btn btn-primary flex-1" disabled={pending}>{pending ? "Saving…" : "Save targets"}</button>
         {msg && <span className="text-[13px] text-mute">{msg}</span>}
       </div>
-      <p className="text-[12px] text-mute">A day counts as on target when every number you set is within 10%. Leave one blank to not track it.</p>
+      <p className="text-[12px] text-mute">A day counts as on target when every number you set is within 10% (fibre: at least 90% of it, more is fine). Leave one blank to not track it.</p>
     </form>
   );
 }
