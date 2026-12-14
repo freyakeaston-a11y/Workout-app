@@ -8,6 +8,7 @@ import { PushToggle } from "@/components/push-toggle";
 import { SignOut } from "@/components/sign-out";
 import { ChangePassword } from "@/components/change-password";
 import { PrivacyForm } from "@/components/privacy-form";
+import { DeleteAccount } from "@/components/delete-account";
 import { DEFAULT_PUBLIC } from "@/lib/privacy";
 
 export const dynamic = "force-dynamic";
@@ -38,6 +39,7 @@ export default async function SettingsPage() {
               <ChevronRight size={18} className="text-mute" />
             </Link>
             <div className="p-4"><SignOut /></div>
+            <div className="p-4"><DeleteAccount /></div>
           </div>
         </section>
       </div>
