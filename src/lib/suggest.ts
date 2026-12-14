@@ -13,6 +13,6 @@ export function suggestNext(last: LastTime): Suggestion | null {
     if (next <= w) next = w + 0.5;
     return { weight: next, text: `Felt easy last time. Try ${next}kg.` };
   }
-  if (last.feel === "doable") return { weight: w, text: `Felt doable. Stay at ${w}kg and add a rep.` };
+  if (last.feel === "doable") return { weight: w, text: `Felt doable. Stay at ${w}kg and add a rep (filled in below).` };
   return { weight: w, text: `Felt hard. Stay at ${w}kg until it feels doable.` };
 }

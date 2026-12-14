@@ -97,7 +97,7 @@ export function WorkoutSession({
   const save = () =>
     start(async () => {
       setError(null);
-      // A set counts if it has numbers, or was ticked done (then last time's numbers fill any blanks).
+      // Numbers are prefilled, so only sets ticked Done count (blanks fall back to last time's numbers).
       const payload = exercises
         .map((e) => ({
           exercise_id: e.exercise_id,
@@ -105,6 +105,7 @@ export function WorkoutSession({
           feel: e.feel ?? null,
           sets: e.sets
             .map((s, i) => {
+              if (!s.done) return { reps: 0, weight_kg: 0 };
               const prev = e.last?.sets[Math.min(i, (e.last?.sets.length ?? 1) - 1)];
               const weight = s.weight.trim() || (s.done && prev ? String(prev.weight) : "");
               const reps = s.reps.trim() || (s.done && prev ? String(prev.reps) : "");
@@ -113,7 +114,7 @@ export function WorkoutSession({
             .filter((s) => s.reps > 0),
         }))
         .filter((e) => e.sets.length);
-      if (!payload.length) return setError("Nothing to save yet. Add a weight or reps first.");
+      if (!payload.length) return setError("Tap Done on the sets you finished, then save.");
       try {
         const d = device.find((x) => x.started_at === deviceAt) ?? null;
         const r = await saveWorkout({
@@ -329,7 +330,7 @@ export function WorkoutSession({
       <button className="btn btn-primary w-full text-[16px]" disabled={pending} onClick={save}>
         {pending ? "Saving…" : "Save session"}
       </button>
-      <p className="text-center text-[12px] text-mute">Greyed hints show what you did last time. Easy raises your next suggestion by about 5%.</p>
+      <p className="text-center text-[12px] text-mute">Sets are filled in from the suggestion. Change any number, or just tap Done. Easy raises your next suggestion by about 5%.</p>
     </div>
   );
 }

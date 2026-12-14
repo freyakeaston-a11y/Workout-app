@@ -52,7 +52,8 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
       goal: e.goal_weight_kg != null || e.goal_reps != null ? { weight: e.goal_weight_kg == null ? null : Number(e.goal_weight_kg), reps: e.goal_reps } : null,
       last: null,
       suggestion: null,
-      sets: Array.from({ length: r.target_sets }, () => ({ reps: "", weight: "", done: false })),
+      // No history yet: start from the plan's reps and starting weight.
+      sets: Array.from({ length: r.target_sets }, () => ({ reps: String(r.target_reps), weight: r.target_weight_kg != null ? String(Number(r.target_weight_kg)) : "", done: false })),
     };
   });
 
@@ -78,7 +79,16 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
     }
     exercises = exercises.map((e) => {
       const last = lastByEx.get(e.exercise_id);
-      return last ? { ...e, last, suggestion: suggestNext(last) } : e;
+      if (!last) return e;
+      const suggestion = suggestNext(last);
+      // Prefill every set with the suggestion: change anything you like, or just tap Done.
+      const addRep = last.feel === "doable" ? 1 : 0;
+      const sets = e.sets.map((_, i) => {
+        const prev = last.sets[Math.min(i, last.sets.length - 1)]!;
+        const weight = suggestion?.weight ?? prev.weight;
+        return { weight: weight > 0 ? String(weight) : "", reps: String(prev.reps + addRep), done: false };
+      });
+      return { ...e, last, suggestion, sets };
     });
   }
 
