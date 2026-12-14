@@ -7,6 +7,7 @@ export function FollowButton({ username, state, followeeId, label = "Follow" }: 
   const [s, setS] = useState(state);
   const [pending, start] = useTransition();
   if (s === "accepted") return <span className="text-[13px] text-mute">Following</span>;
+  // Follows are instant now; an old "pending" row reads as following.
   if (s === "pending")
     return (
       <button className="h-9 rounded-full bg-raised px-4 text-[13px] font-semibold text-mute" disabled={pending || !followeeId} onClick={() => followeeId && start(async () => { await unfollow(followeeId); setS("none"); })}>
@@ -14,7 +15,7 @@ export function FollowButton({ username, state, followeeId, label = "Follow" }: 
       </button>
     );
   return (
-    <button className="h-9 rounded-full bg-accent px-4 text-[13px] font-bold text-accent-ink" disabled={pending} onClick={() => start(async () => { const r = await sendFollowRequest(username); if (r.ok) setS("pending"); })}>
+    <button className="h-9 rounded-full bg-accent px-4 text-[13px] font-bold text-accent-ink" disabled={pending} onClick={() => start(async () => { const r = await sendFollowRequest(username); if (r.ok) setS("accepted"); })}>
       {label}
     </button>
   );

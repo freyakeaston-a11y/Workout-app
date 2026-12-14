@@ -122,3 +122,12 @@ export async function setMuscleGroup(id: string, group: string) {
   revalidatePath(`/exercise/${id}`);
   revalidatePath("/progress");
 }
+
+/** Archived workouts disappear from the Log tab and pickers; exercise history is untouched. */
+export async function archiveTemplate(id: string, archived: boolean) {
+  const { supabase, user } = await requireUser();
+  await supabase.from("workout_templates").update({ archived_at: archived ? new Date().toISOString() : null }).eq("id", id).eq("user_id", user.id);
+  revalidatePath("/log");
+  revalidatePath("/me/saved");
+  revalidatePath(`/log/templates/${id}`);
+}

@@ -14,6 +14,7 @@ type Day = {
   day: string;
   sleep_minutes: number | null;
   sleep_score: number | null;
+  readiness_score?: number | null;
   bedtime: string | null;
   steps: number | null;
   deep_minutes: number | null;
@@ -70,7 +71,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
           <div className="card p-4">
             <div className="flex items-center gap-1.5 text-[12px] text-mute"><Moon size={14} className="text-swim" /> Last night</div>
             <div className="font-display tabular mt-1 text-[30px] font-bold">{night?.sleep_minutes ? hoursMinutes(night.sleep_minutes) : "–"}</div>
-            <div className="text-[12px] text-mute">{night?.sleep_score != null ? `Sleep score ${night.sleep_score}` : night ? dayLabel(night.day, todayKey) : "No sleep data yet"}</div>
+            <div className="text-[12px] text-mute">{night?.sleep_score != null ? `Sleep score ${night.sleep_score}${night.readiness_score != null ? ` · Readiness ${night.readiness_score}` : ""}` : night ? dayLabel(night.day, todayKey) : "No sleep data yet"}</div>
           </div>
         </div>
 

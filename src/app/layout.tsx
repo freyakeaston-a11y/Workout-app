@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Inter_Tight } from "next/font/google";
+import { Manrope } from "next/font/google";
 import "./globals.css";
 import { RegisterSW } from "@/components/register-sw";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
-const interTight = Inter_Tight({ subsets: ["latin"], variable: "--font-inter-tight", weight: ["500", "600", "700", "800"] });
+const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", weight: ["400", "500", "600", "700", "800"] });
 
 export const metadata: Metadata = {
   title: "Pulse",
@@ -23,7 +22,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${interTight.variable}`}>
+    <html lang="en" className={manrope.variable}>
       <body className="min-h-dvh antialiased">
         <div className="mx-auto min-h-dvh max-w-[520px]">{children}</div>
         <RegisterSW />

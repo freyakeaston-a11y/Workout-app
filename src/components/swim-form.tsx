@@ -7,7 +7,7 @@ import { pacePer100m, parseDuration } from "@/lib/format";
 
 const POOLS = [25, 50, 33.3];
 
-export function SwimForm() {
+export function SwimForm({ defaultPrivate = false }: { defaultPrivate?: boolean }) {
   const router = useRouter();
   const [title, setTitle] = useState("Pool swim");
   const [pool, setPool] = useState("25");
@@ -15,7 +15,7 @@ export function SwimForm() {
   const [time, setTime] = useState("");
   const [notes, setNotes] = useState("");
   const [when, setWhen] = useState(localNow);
-  const [isPrivate, setPrivate] = useState(false);
+  const [isPrivate, setPrivate] = useState(defaultPrivate);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 

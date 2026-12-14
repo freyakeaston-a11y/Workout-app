@@ -5,7 +5,7 @@ import { saveRun } from "@/app/actions/log";
 import { PhotoPicker, PrivacyToggle, localNow, shrinkImage, uploadPhoto, usePhoto } from "@/components/form-bits";
 import { duration, pacePerKm, parseDuration } from "@/lib/format";
 
-export function RunForm() {
+export function RunForm({ defaultPrivate = false }: { defaultPrivate?: boolean }) {
   const router = useRouter();
   const [title, setTitle] = useState("Run");
   const [km, setKm] = useState("");
@@ -14,7 +14,7 @@ export function RunForm() {
   const [route, setRoute] = useState("");
   const [notes, setNotes] = useState("");
   const [when, setWhen] = useState(localNow);
-  const [isPrivate, setPrivate] = useState(false);
+  const [isPrivate, setPrivate] = useState(defaultPrivate);
   const photo = usePhoto();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);

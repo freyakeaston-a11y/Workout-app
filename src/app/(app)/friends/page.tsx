@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import { requireUser } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { Avatar } from "@/components/avatar";
-import { FollowButton, NotifyBell, RequestButtons, RemoveFollowerButton } from "@/components/friend-buttons";
+import { FollowButton } from "@/components/friend-buttons";
 import { InviteCard } from "@/components/invite-card";
 import { signPhotos } from "@/lib/photos";
 import type { Profile } from "@/lib/types";
@@ -29,14 +29,11 @@ export default async function FriendsPage({ searchParams }: { searchParams: Prom
   const byId = new Map(all.map((p) => [p.id, p]));
   const avatars = await signPhotos(all.map((p) => p.avatar_path));
 
-  const incoming = (follows ?? []).filter((f) => f.followee_id === user.id && f.status === "pending");
-  const following = (follows ?? []).filter((f) => f.follower_id === user.id && f.status === "accepted");
-  const sent = (follows ?? []).filter((f) => f.follower_id === user.id && f.status === "pending");
-  const followers = (follows ?? []).filter((f) => f.followee_id === user.id && f.status === "accepted");
-  const stateOf = (id: string) => {
-    const f = (follows ?? []).find((x) => x.follower_id === user.id && x.followee_id === id);
-    return f ? (f.status as "pending" | "accepted") : "none";
-  };
+  const iFollow = new Set((follows ?? []).filter((f) => f.follower_id === user.id).map((f) => f.followee_id));
+  const followsMe = new Set((follows ?? []).filter((f) => f.followee_id === user.id).map((f) => f.follower_id));
+  const people = [...ids].map((id) => byId.get(id)).filter((p): p is Profile => !!p).sort((a, b) => a.display_name.localeCompare(b.display_name));
+  const stateOf = (id: string) => (iFollow.has(id) ? "accepted" : "none") as "accepted" | "none";
+  const labelOf = (id: string) => (iFollow.has(id) && followsMe.has(id) ? "Friends" : iFollow.has(id) ? "You follow" : "Follows you");
 
   const Row = ({ id, children }: { id: string; children: React.ReactNode }) => {
     const p = byId.get(id);
@@ -74,46 +71,19 @@ export default async function FriendsPage({ searchParams }: { searchParams: Prom
           </section>
         )}
 
-        {incoming.length > 0 && (
-          <section>
-            <h2 className="mb-1 text-[13px] font-semibold text-mute">Requests</h2>
-            <ul className="card divide-y divide-line px-4">
-              {incoming.map((f) => <Row key={f.follower_id} id={f.follower_id}><RequestButtons followerId={f.follower_id} /></Row>)}
-            </ul>
-          </section>
-        )}
-
         <section>
-          <h2 className="mb-1 text-[13px] font-semibold text-mute">Following · tap the bell to get notified</h2>
-          {following.length === 0 ? <p className="card p-4 text-[15px] text-mute">You&apos;re not following anyone yet.</p> : (
+          <h2 className="mb-1 text-[13px] font-semibold text-mute">Your people · tap someone to choose what they see</h2>
+          {people.length === 0 ? <p className="card p-4 text-[15px] text-mute">No one yet. Search above or send an invite.</p> : (
             <ul className="card divide-y divide-line px-4">
-              {following.map((f) => <Row key={f.followee_id} id={f.followee_id}><NotifyBell followeeId={f.followee_id} on={f.notify} /></Row>)}
-            </ul>
-          )}
-        </section>
-
-        {sent.length > 0 && (
-          <section>
-            <h2 className="mb-1 text-[13px] font-semibold text-mute">Waiting for them to accept</h2>
-            <ul className="card divide-y divide-line px-4">
-              {sent.map((f) => <Row key={f.followee_id} id={f.followee_id}><FollowButton username={byId.get(f.followee_id)?.username ?? ""} state="pending" followeeId={f.followee_id} /></Row>)}
-            </ul>
-          </section>
-        )}
-
-        {followers.length > 0 && (
-          <section>
-            <h2 className="mb-1 text-[13px] font-semibold text-mute">Followers · they see everything you don&apos;t mark private</h2>
-            <ul className="card divide-y divide-line px-4">
-              {followers.map((f) => (
-                <Row key={f.follower_id} id={f.follower_id}>
-                  {stateOf(f.follower_id) === "none" && <FollowButton username={byId.get(f.follower_id)?.username ?? ""} state="none" label="Follow back" />}
-                  <RemoveFollowerButton followerId={f.follower_id} />
+              {people.map((p) => (
+                <Row key={p.id} id={p.id}>
+                  <span className={`rounded-md px-2 py-1 text-[11px] font-semibold ${labelOf(p.id) === "Friends" ? "bg-accent/15 text-accent" : "bg-raised text-mute"}`}>{labelOf(p.id)}</span>
+                  <ChevronRight size={18} className="text-mute" />
                 </Row>
               ))}
             </ul>
-          </section>
-        )}
+          )}
+        </section>
 
         <InviteCard username={me?.username ?? ""} />
       </div>

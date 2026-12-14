@@ -120,6 +120,7 @@ const PREFERRED = [
   "oura_get_daily_sleep",
   "oura_get_sleep_periods",
   "oura_get_daily_activity",
+  "oura_get_daily_readiness",
   "apple_health_get_sleep",
   "get_sleep",
   "get_daily_metrics",
@@ -170,7 +171,8 @@ const Days = z.object({
     z.object({
       date: z.string().describe("YYYY-MM-DD, the day the person woke up for sleep, or the day steps were counted"),
       sleep_minutes: z.number().nullable().describe("Total time asleep in minutes"),
-      sleep_score: z.number().nullable().describe("Sleep quality or sleep score, 0-100"),
+      sleep_score: z.number().nullable().describe("Sleep quality or sleep score, 0-100 (Oura daily sleep score)"),
+      readiness_score: z.number().nullable().describe("Oura readiness score (or a device's recovery score), 0-100"),
       deep_minutes: z.number().nullable().describe("Deep sleep in minutes"),
       rem_minutes: z.number().nullable().describe("REM sleep in minutes"),
       light_minutes: z.number().nullable().describe("Light (core) sleep in minutes"),
@@ -275,7 +277,7 @@ async function syncHealthInner(userId: string, days: number): Promise<{ ok: true
       {
         role: "user",
         content:
-          `Extract one row per day of sleep and step data, plus every recorded workout session, from these health tool results. ` +
+          `Extract one row per day of sleep, readiness and step data, plus every recorded workout session, from these health tool results. ` +
           `Durations given in seconds must be converted to minutes. If a night has several sleep periods, add up the main ones for that day. ` +
           `Use null for anything not present. Do not invent values.\n\n${outputs.join("\n\n")}`,
       },
@@ -293,6 +295,7 @@ async function syncHealthInner(userId: string, days: number): Promise<{ ok: true
       day: d.date,
       sleep_minutes: d.sleep_minutes == null ? null : Math.round(d.sleep_minutes),
       sleep_score: d.sleep_score == null ? null : Math.round(d.sleep_score),
+      readiness_score: r(d.readiness_score),
       bedtime: d.bedtime && !isNaN(Date.parse(d.bedtime)) ? new Date(d.bedtime).toISOString() : null,
       steps: d.steps == null ? null : Math.round(d.steps),
       deep_minutes: r(d.deep_minutes),

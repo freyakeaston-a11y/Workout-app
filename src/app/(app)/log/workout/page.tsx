@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Pencil } from "lucide-react";
 import { after } from "next/server";
 import { requireUser } from "@/lib/supabase/server";
+import { startsPrivate } from "@/lib/autopost";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { syncHealth } from "@/lib/athletedata";
 import { viewerClock } from "@/lib/time";
@@ -18,7 +19,7 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
   const { template } = await searchParams;
   const { supabase, user } = await requireUser();
   const [{ data: templates }, { data: t }, { data: rows }] = await Promise.all([
-    supabase.from("workout_templates").select("id, name, eyebrow, position, created_at").eq("user_id", user.id).order("position").order("created_at"),
+    supabase.from("workout_templates").select("id, name, eyebrow, position, created_at").eq("user_id", user.id).is("archived_at", null).order("position").order("created_at"),
     template ? supabase.from("workout_templates").select("id, name").eq("id", template).eq("user_id", user.id).maybeSingle() : Promise.resolve({ data: null }),
     template
       ? supabase
@@ -100,6 +101,7 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
         right={t ? <Link href={`/log/templates/${t.id}`} aria-label="Edit workout" className="flex h-10 items-center gap-1.5 rounded-lg border border-line px-3 text-[13px] font-semibold text-mute"><Pencil size={14} /> Edit</Link> : null}
       />
       <WorkoutSession
+        defaultPrivate={await startsPrivate(supabase, user.id, "workout")}
         key={template ?? "free"}
         title={title}
         templateId={t?.id ?? null}

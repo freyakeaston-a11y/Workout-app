@@ -153,3 +153,11 @@ export async function shareMeal(activityId: string, friendIds: string[]): Promis
   revalidatePath(`/activity/${activityId}`);
   return count ? { ok: true, count } : { error: "Couldn't share it. You can only share with friends." };
 }
+
+export async function archiveSavedMeal(id: string, archived: boolean) {
+  const { supabase, user } = await requireUser();
+  await supabase.from("saved_meals").update({ archived_at: archived ? new Date().toISOString() : null }).eq("id", id).eq("user_id", user.id);
+  revalidatePath("/me/saved");
+  revalidatePath("/food");
+  revalidatePath("/log/meal");
+}

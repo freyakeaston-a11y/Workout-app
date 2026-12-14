@@ -1,4 +1,4 @@
-export type ActivityType = "workout" | "run" | "swim" | "meal" | "macros" | "week";
+export type ActivityType = "workout" | "run" | "swim" | "meal" | "macros" | "week" | "activity";
 export type Feel = "easy" | "doable" | "hard";
 export type MealSlot = "breakfast" | "lunch" | "dinner" | "snack";
 
@@ -19,7 +19,7 @@ export type Targets = { kcal: number | null; protein_g: number | null; carbs_g: 
 /** A day you hit your macros. */
 export type MacrosDayData = { day: string; totals: Macros; targets: Targets; skipped: string[] };
 /** Weekly macro summary. */
-export type WeekData = { week_start: string; days_hit: number; days_logged: number; average: Macros; targets: Targets; hit_days: string[] };
+export type WeekData = { week_start: string; days_hit: number; days_logged: number; average: Macros; targets: Targets; hit_days: string[]; scores?: Record<string, number | null>; sessions?: number };
 export type WorkoutData = { template_id?: string | null; duration_min?: number };
 
 export type Activity = {

@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { CalendarCheck, Dumbbell, Footprints, Lock, MessageCircle, PartyPopper, Target, TrendingUp, Utensils, Waves } from "lucide-react";
+import { Activity as ActivityIcon, CalendarCheck, Dumbbell, Footprints, Lock, MessageCircle, PartyPopper, Target, TrendingUp, Utensils, Waves } from "lucide-react";
 import { Confetti } from "@/components/confetti";
 import { Avatar } from "@/components/avatar";
 import { Reactions } from "@/components/reactions";
 import { duration, kg, pacePer100m, pacePerKm, timeAgo } from "@/lib/format";
+import { INTENSITY, kindOf, type ActivityData } from "@/lib/activities";
 import type { FeedItem, MacrosDayData, MealData, RunData, SwimData, Targets, WeekData } from "@/lib/types";
 
 export const TYPE_STYLE = {
@@ -12,7 +13,8 @@ export const TYPE_STYLE = {
   swim: { color: "var(--color-swim)", icon: Waves, label: "Swim" },
   meal: { color: "var(--color-meal)", icon: Utensils, label: "Food" },
   macros: { color: "var(--color-meal)", icon: Target, label: "Macros" },
-  week: { color: "var(--color-meal)", icon: CalendarCheck, label: "Weekly macros" },
+  week: { color: "var(--color-meal)", icon: CalendarCheck, label: "Weekly summary" },
+  activity: { color: "var(--color-run)", icon: ActivityIcon, label: "Activity" },
 } as const;
 
 const MACRO_LABELS = [
@@ -67,6 +69,23 @@ function Stats({ item }: { item: FeedItem }) {
       </div>
     );
   }
+  if (item.type === "activity") {
+    const d = item.data as unknown as ActivityData;
+    return (
+      <div className="space-y-2">
+        <div className="grid grid-cols-3 gap-3">
+          <Stat label="Time" value={`${d.minutes} min`} />
+          <Stat label="Effort" value={INTENSITY[d.intensity]?.label ?? "Moderate"} />
+          <Stat label={d.estimated ? "kcal (est.)" : "kcal"} value={d.kcal != null ? `${d.kcal}` : "–"} />
+        </div>
+        {(d.avg_hr != null || d.distance_km != null) && (
+          <p className="tabular text-[12px] text-mute">
+            {[d.distance_km != null && `${d.distance_km} km`, d.avg_hr != null && `avg ${d.avg_hr} bpm${d.estimated ? " (est.)" : ""}`, d.device_source && `from ${d.device_source}`].filter(Boolean).join(" · ")}
+          </p>
+        )}
+      </div>
+    );
+  }
   if (item.type === "macros") {
     const d = item.data as unknown as MacrosDayData;
     return <MacroVsTarget totals={d.totals} targets={d.targets} />;
@@ -87,8 +106,23 @@ function Stats({ item }: { item: FeedItem }) {
             );
           })}
         </div>
-        <p className="text-[14px]"><span className="font-semibold">{d.days_hit}/7 days</span> on target · {d.days_logged} logged. Daily average:</p>
-        <MacroVsTarget totals={d.average} targets={d.targets} />
+        {d.scores && (
+          <div className="grid grid-cols-5 gap-2 rounded-lg bg-raised/60 px-2 py-2.5 text-center">
+            {(["activity", "macros", "sleep", "hydration", "fun"] as const).map((k) => (
+              <div key={k}>
+                <div className="tabular text-[17px] font-bold">{d.scores?.[k] ?? "–"}</div>
+                <div className="text-[10px] text-mute capitalize">{k}</div>
+              </div>
+            ))}
+          </div>
+        )}
+        {d.sessions != null && <p className="text-[14px]"><span className="font-semibold">{d.sessions} session{d.sessions === 1 ? "" : "s"}</span> of training and activity.</p>}
+        {d.days_logged > 0 && (
+          <>
+            <p className="text-[14px]"><span className="font-semibold">{d.days_hit}/7 days</span> on macro target · {d.days_logged} logged. Daily average:</p>
+            <MacroVsTarget totals={d.average} targets={d.targets} />
+          </>
+        )}
       </div>
     );
   }
@@ -155,7 +189,8 @@ export function ActivityCard({ item, me, full = false }: { item: FeedItem; me: s
   const weightUp = weightUps[0] ?? null;
   const otherUps = item.level_ups.filter((l) => l !== weightUp);
   return (
-    <article className="card rise relative overflow-hidden">
+    <article className={`card rise relative overflow-hidden ${item.type === "week" ? "border-2 !border-meal/70 shadow-[0_0_0_4px_rgba(255,194,75,0.08)]" : ""}`}>
+      {item.type === "week" && <div className="bg-meal/15 px-4 py-1.5 text-[11px] font-bold tracking-[0.12em] text-meal uppercase">Weekly summary</div>}
       {weightUp && <Confetti id={item.id} />}
       <div className="flex items-center gap-3 px-4 pt-4">
         <Link href={`/u/${item.profile.username}`}>
@@ -167,7 +202,7 @@ export function ActivityCard({ item, me, full = false }: { item: FeedItem; me: s
           </Link>
           <div className="flex items-center gap-1.5 text-[12px] text-mute">
             <Icon size={13} style={{ color: style.color }} />
-            <span>{meal ? meal.meal[0]!.toUpperCase() + meal.meal.slice(1) : style.label}</span>
+            <span>{meal ? meal.meal[0]!.toUpperCase() + meal.meal.slice(1) : item.type === "activity" ? `${kindOf(String(item.data.kind)).emoji} ${kindOf(String(item.data.kind)).label}` : style.label}</span>
             <span>·</span>
             <span>{timeAgo(item.performed_at)}</span>
             {item.is_private && (

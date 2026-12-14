@@ -1,4 +1,5 @@
 import "server-only";
+import { autoPosts } from "@/lib/privacy";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { notifyFollowers } from "@/lib/notify";
@@ -108,12 +109,14 @@ export async function maybePostDay(client: SupabaseClient, userId: string, day: 
   if (!v.hit || v.posted || day > dayKeyOf(new Date(), offset)) return v;
   const data: MacrosDayData = { day, totals: v.totals, targets: v.targets, skipped: v.skipped };
   const { start } = dayRange(day, offset);
+  const { data: pref } = await client.from("profiles").select("auto_post").eq("id", userId).single();
+  const quiet = !autoPosts(pref?.auto_post, "macros");
   const { data: row } = await client
     .from("activities")
-    .insert({ user_id: userId, type: "macros", title: "Hit my macros", performed_at: new Date(Math.min(Date.now(), start.getTime() + 86400000 - 60000)).toISOString(), data })
+    .insert({ user_id: userId, type: "macros", title: "Hit my macros", is_private: quiet, performed_at: new Date(Math.min(Date.now(), start.getTime() + 86400000 - 60000)).toISOString(), data })
     .select("id")
     .single();
-  if (row) {
+  if (row && !quiet) {
     const { data: me } = await client.from("profiles").select("display_name").eq("id", userId).single();
     await notifyFollowers(userId, me?.display_name ?? "A friend", row.id, "hit their macros today").catch(() => {});
   }
@@ -122,12 +125,17 @@ export async function maybePostDay(client: SupabaseClient, userId: string, day: 
 
 /** Seven days of macros, Monday to Sunday. */
 export async function loadWeek(client: SupabaseClient, userId: string, weekStart: string, offset: number) {
-  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  return loadDays(client, userId, weekStart, 7, offset);
+}
+
+/** Macros for n days in a row starting at firstDay. */
+export async function loadDays(client: SupabaseClient, userId: string, firstDay: string, n: number, offset: number) {
+  const days = Array.from({ length: n }, (_, i) => addDays(firstDay, i));
   const from = dayRange(days[0]!, offset).start;
-  const to = dayRange(days[6]!, offset).end;
+  const to = dayRange(days[n - 1]!, offset).end;
   const [{ data: acts }, { data: logs }, { data: prof }, { data: posts }] = await Promise.all([
     client.from("activities").select("id, title, performed_at, is_private, data").eq("user_id", userId).eq("type", "meal").gte("performed_at", from.toISOString()).lt("performed_at", to.toISOString()),
-    client.from("day_logs").select("*").eq("user_id", userId).gte("day", days[0]!).lte("day", days[6]!),
+    client.from("day_logs").select("*").eq("user_id", userId).gte("day", days[0]!).lte("day", days[n - 1]!),
     client.from("profiles").select("target_kcal, target_protein_g, target_carbs_g, target_fat_g").eq("id", userId).single(),
     client.from("activities").select("data").eq("user_id", userId).eq("type", "macros").gte("performed_at", from.toISOString()).lt("performed_at", to.toISOString()),
   ]);
@@ -166,13 +174,22 @@ export async function maybePostLastWeek(userId: string, offset: number) {
   const { data: existing } = await admin.from("activities").select("id").eq("user_id", userId).eq("type", "week").eq("data->>week_start", weekStart).limit(1);
   if (existing?.length) return null;
   const week = await loadWeek(admin, userId, weekStart, offset);
-  if (!hasTargets(week[0]!.targets)) return null;
-  const data = summarize(weekStart, week);
-  if (!data.days_logged) return null;
-  const { data: row } = await admin.from("activities").insert({ user_id: userId, type: "week", title: "My macro week", data }).select("id").single();
-  if (row) {
+  const { loadScores, SCORE_KEYS } = await import("@/lib/scores");
+  const days = await loadScores(admin, userId, weekStart, 7, offset);
+  const scores: Record<string, number | null> = {};
+  for (const k of SCORE_KEYS) {
+    const v = days.map((d) => d.scores[k]).filter((x): x is number => x != null);
+    scores[k] = v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null;
+  }
+  const data: WeekData = { ...summarize(weekStart, week), scores, sessions: days.reduce((n, d) => n + d.detail.sessions, 0) };
+  const hasMacros = hasTargets(week[0]!.targets) && data.days_logged > 0;
+  if (!hasMacros && !data.sessions) return null;
+  const { data: pref } = await admin.from("profiles").select("auto_post").eq("id", userId).single();
+  const quiet = !autoPosts(pref?.auto_post, "week");
+  const { data: row } = await admin.from("activities").insert({ user_id: userId, type: "week", title: "My week", is_private: quiet, data }).select("id").single();
+  if (row && !quiet) {
     const { data: me } = await admin.from("profiles").select("display_name").eq("id", userId).single();
-    await notifyFollowers(userId, me?.display_name ?? "A friend", row.id, `hit their macros ${data.days_hit} of 7 days last week`).catch(() => {});
+    await notifyFollowers(userId, me?.display_name ?? "A friend", row.id, hasMacros ? `hit their macros ${data.days_hit} of 7 days last week` : `did ${data.sessions} sessions last week`).catch(() => {});
   }
   return row;
 }

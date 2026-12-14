@@ -44,6 +44,7 @@ export function WorkoutSession({
   days,
   device = [],
   connected = false,
+  defaultPrivate = false,
 }: {
   title: string;
   templateId: string | null;
@@ -51,12 +52,13 @@ export function WorkoutSession({
   days: { id: string; name: string; eyebrow: string | null }[];
   device?: DeviceWorkout[];
   connected?: boolean;
+  defaultPrivate?: boolean;
 }) {
   const router = useRouter();
   const [exercises, setExercises] = useState(initial);
   const [name, setName] = useState(title);
   const [notes, setNotes] = useState("");
-  const [isPrivate, setPrivate] = useState(false);
+  const [isPrivate, setPrivate] = useState(defaultPrivate);
   const [newEx, setNewEx] = useState("");
   // Time comes from the workout you tracked on your ring or watch, not a timer here.
   const [deviceAt, setDeviceAt] = useState<string | null>(device[0]?.started_at ?? null);

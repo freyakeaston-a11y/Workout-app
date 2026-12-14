@@ -7,7 +7,9 @@ import { PageHeader } from "@/components/page-header";
 import { Avatar } from "@/components/avatar";
 import { ActivityCard } from "@/components/activity-card";
 import { ProfileStats } from "@/components/profile-stats";
-import { FollowButton, NotifyBell, UnfollowButton } from "@/components/friend-buttons";
+import { FollowButton, NotifyBell, RemoveFollowerButton, UnfollowButton } from "@/components/friend-buttons";
+import { ShareControls } from "@/components/share-controls";
+import { DEFAULT_PUBLIC } from "@/lib/privacy";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +19,12 @@ export default async function UserPage({ params }: { params: Promise<{ username:
   const { data: p } = await supabase.from("profiles").select("*").eq("username", decodeURIComponent(username)).single();
   if (!p) notFound();
   if (p.id === user.id) redirect("/me");
-  const { data: f } = await supabase.from("follows").select("*").eq("follower_id", user.id).eq("followee_id", p.id).maybeSingle();
-  const following = f?.status === "accepted";
+  const [{ data: f }, { data: back }, { data: mine }] = await Promise.all([
+    supabase.from("follows").select("*").eq("follower_id", user.id).eq("followee_id", p.id).maybeSingle(),
+    supabase.from("follows").select("*").eq("follower_id", p.id).eq("followee_id", user.id).maybeSingle(),
+    supabase.from("profiles").select("public_share").eq("id", user.id).single(),
+  ]);
+  const following = !!f;
   const avatar = p.avatar_path ? (await signPhotos([p.avatar_path])).get(p.avatar_path) : null;
   const feed = following ? await loadFeed(supabase, { userId: p.id, limit: 30 }) : [];
 
@@ -41,9 +47,16 @@ export default async function UserPage({ params }: { params: Promise<{ username:
               <span className="text-[13px] text-mute">{f?.notify ? "You'll be notified" : "Bell off"}</span>
             </>
           ) : (
-            <FollowButton username={p.username} state={f ? "pending" : "none"} followeeId={f ? p.id : undefined} />
+            <FollowButton username={p.username} state="none" label={back ? "Follow back" : "Follow"} />
           )}
         </div>
+
+        {back && (
+          <div className="space-y-2">
+            <ShareControls followerId={p.id} name={p.display_name.split(" ")[0]} share={(back.share as string[] | null) ?? null} publicShare={(mine?.public_share as string[] | null) ?? DEFAULT_PUBLIC} />
+            <div className="flex justify-end"><RemoveFollowerButton followerId={p.id} /></div>
+          </div>
+        )}
 
         {following ? (
           <>
@@ -57,7 +70,7 @@ export default async function UserPage({ params }: { params: Promise<{ username:
           <div className="card flex flex-col items-center gap-2 p-8 text-center">
             <Lock size={24} className="text-mute" />
             <p className="font-semibold">Follow {p.display_name.split(" ")[0]} to see their training</p>
-            <p className="text-[14px] text-mute">They&apos;ll need to accept your request.</p>
+            <p className="text-[14px] text-mute">You&apos;ll see whatever they choose to share.</p>
           </div>
         )}
       </div>

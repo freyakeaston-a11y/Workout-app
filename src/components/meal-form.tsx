@@ -12,7 +12,7 @@ const SLOTS: MealSlot[] = ["breakfast", "lunch", "dinner", "snack"];
 
 type Saved = { id: string; name: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number };
 
-export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], friends = [] }: { initialSlot: MealSlot; initialWhen?: string; returnTo?: string; saved?: Saved[]; friends?: { id: string; display_name: string }[] }) {
+export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], friends = [], defaultPrivate = false }: { initialSlot: MealSlot; initialWhen?: string; returnTo?: string; saved?: Saved[]; friends?: { id: string; display_name: string }[]; defaultPrivate?: boolean }) {
   const router = useRouter();
   const [slot, setSlot] = useState<MealSlot>(initialSlot);
   const [title, setTitle] = useState("");
@@ -21,7 +21,7 @@ export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], frien
   const [estimated, setEstimated] = useState(false);
   const [estimateNote, setEstimateNote] = useState<string | null>(null);
   const [when, setWhen] = useState(() => initialWhen ?? localNow());
-  const [isPrivate, setPrivate] = useState(false);
+  const [isPrivate, setPrivate] = useState(defaultPrivate);
   const [picked, setPicked] = useState<string | null>(null);
   const [keep, setKeep] = useState(false);
   const [shareWith, setShareWith] = useState<string[]>([]);

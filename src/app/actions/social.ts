@@ -78,11 +78,12 @@ export async function sendFollowRequest(username: string) {
   const { data: target } = await supabase.from("profiles").select("id, display_name").eq("username", username.toLowerCase().replace(/^@/, "")).single();
   if (!target) return { error: "No one with that username" };
   if (target.id === user.id) return { error: "That's you" };
-  const { error } = await supabase.from("follows").insert({ follower_id: user.id, followee_id: target.id });
+  const { error } = await supabase.from("follows").insert({ follower_id: user.id, followee_id: target.id, status: "accepted" });
   if (error && !error.message.includes("duplicate")) return { error: error.message };
-  const { data: me } = await supabase.from("profiles").select("display_name").eq("id", user.id).single();
-  await notify({ userIds: [target.id], actorId: user.id, kind: "follow_request", body: `${me?.display_name ?? "Someone"} wants to follow you`, url: "/friends" });
+  const { data: me } = await supabase.from("profiles").select("display_name, username").eq("id", user.id).single();
+  if (!error) await notify({ userIds: [target.id], actorId: user.id, kind: "follow_request", body: `${me?.display_name ?? "Someone"} started following you. Choose what they see on their profile.`, url: me ? `/u/${me.username}` : "/friends" });
   revalidatePath("/friends");
+  revalidatePath("/");
   return { ok: true };
 }
 
@@ -138,6 +139,29 @@ export async function updateProfile(input: { display_name: string; username: str
   if (input.avatar_path !== undefined && (input.avatar_path === null || input.avatar_path.startsWith(`${user.id}/`))) patch.avatar_path = input.avatar_path;
   const { error } = await supabase.from("profiles").update(patch).eq("id", user.id);
   if (error) return { error: error.message.includes("duplicate") ? "That username is taken" : error.message };
+  revalidatePath("/", "layout");
+  return { ok: true };
+}
+
+const VALID_SHARE = new Set(["workouts", "activities", "meals", "sleep", "scores", "plans"]);
+const cleanShare = (keys: string[]) => [...new Set(keys.filter((k) => VALID_SHARE.has(k)))];
+
+/** Choose what one follower sees. null = your public set. */
+export async function setFollowerShare(followerId: string, keys: string[] | null) {
+  const { supabase, user } = await requireUser();
+  const { error } = await supabase.from("follows").update({ share: keys === null ? null : cleanShare(keys) }).eq("follower_id", followerId).eq("followee_id", user.id);
+  if (error) return { error: error.message };
+  revalidatePath("/friends");
+  revalidatePath("/u", "layout");
+  return { ok: true };
+}
+
+export async function savePrivacy(input: { public_share: string[]; auto_post: Record<string, boolean> }) {
+  const { supabase, user } = await requireUser();
+  const auto: Record<string, boolean> = {};
+  for (const k of ["workout", "activity", "meal", "macros", "week"]) auto[k] = input.auto_post[k] !== false;
+  const { error } = await supabase.from("profiles").update({ public_share: cleanShare(input.public_share), auto_post: auto }).eq("id", user.id);
+  if (error) return { error: error.message };
   revalidatePath("/", "layout");
   return { ok: true };
 }

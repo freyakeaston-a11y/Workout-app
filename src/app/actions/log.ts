@@ -7,6 +7,7 @@ import { ensureProfile } from "@/lib/profile";
 import type { MealData, RunData, SwimData } from "@/lib/types";
 import { dayKeyOf, maybePostDay } from "@/lib/macros";
 import { viewerClock } from "@/lib/time";
+import { INTENSITY, estimateKcal, intensityFromHr, kindOf, type ActivityData, type Intensity } from "@/lib/activities";
 
 type Saved = { id: string; levelUps: string[]; weightUp?: boolean } | { error: string };
 
@@ -199,6 +200,7 @@ type EditInput = {
   meal?: { meal: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number };
   run?: { distance_km: number; duration_s: number; route_note: string };
   swim?: { pool_length_m: number; lengths: number; duration_s: number };
+  activity?: { minutes: number; intensity: string };
   sets?: { exercise_id: string; reps: number; weight_kg: number; feel: string | null }[];
 };
 
@@ -217,6 +219,11 @@ export async function updateActivity(id: string, input: EditInput): Promise<{ ok
     }
     if (a.type === "run" && input.run) data = { ...data, distance_km: n(input.run.distance_km), duration_s: Math.round(n(input.run.duration_s)), route_note: input.run.route_note.trim().slice(0, 300) || undefined };
     if (a.type === "swim" && input.swim) data = { ...data, pool_length_m: Math.max(1, n(input.swim.pool_length_m)), lengths: Math.round(n(input.swim.lengths)), duration_s: Math.round(n(input.swim.duration_s)) };
+    if (a.type === "activity" && input.activity) {
+      const minutes = Math.max(1, Math.round(n(input.activity.minutes)));
+      const intensity = (input.activity.intensity in INTENSITY ? input.activity.intensity : data.intensity) as Intensity;
+      data = { ...data, minutes, intensity, ...(data.estimated ? { kcal: estimateKcal(String(data.kind), minutes, intensity), avg_hr: INTENSITY[intensity].hr } : {}) };
+    }
     const { error } = await supabase
       .from("activities")
       .update({ title: input.title.trim().slice(0, 120) || a.title, notes: input.notes.trim().slice(0, 2000) || null, performed_at: new Date(input.performed_at).toISOString(), data })
@@ -245,4 +252,35 @@ export async function updateActivity(id: string, input: EditInput): Promise<{ ok
   } catch (err) {
     return { error: friendly(err) };
   }
+}
+
+async function saveOtherActivityImpl(input: Common & {
+  kind: string;
+  minutes: number;
+  intensity: Intensity;
+  distance_km?: number | null;
+  device?: { started_at: string; kcal: number | null; avg_hr: number | null; max_hr?: number | null; source: string | null } | null;
+}) {
+  const kind = kindOf(input.kind);
+  const minutes = Math.max(1, Math.min(24 * 60, Math.round(input.minutes || 0)));
+  const measuredHr = input.device?.avg_hr ?? null;
+  const intensity: Intensity = measuredHr ? intensityFromHr(measuredHr) : INTENSITY[input.intensity] ? input.intensity : "moderate";
+  const measured = !!input.device && (input.device.avg_hr != null || input.device.kcal != null);
+  const data: ActivityData = {
+    kind: kind.key,
+    minutes,
+    intensity,
+    avg_hr: measuredHr ?? INTENSITY[intensity].hr,
+    max_hr: input.device?.max_hr ?? null,
+    kcal: input.device?.kcal ?? estimateKcal(kind.key, minutes, intensity),
+    distance_km: input.distance_km && input.distance_km > 0 ? Math.round(input.distance_km * 100) / 100 : null,
+    estimated: !measured,
+    device_source: input.device?.source ?? null,
+  };
+  const ctx = await insertActivity("activity", { ...input, title: input.title || kind.label, performed_at: input.device?.started_at ?? input.performed_at }, data);
+  return finish(ctx, input.is_private, `did ${minutes} min of ${kind.label.toLowerCase()}`, []);
+}
+
+export async function saveOtherActivity(input: Parameters<typeof saveOtherActivityImpl>[0]) {
+  return safe(() => saveOtherActivityImpl(input));
 }

@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/page-header";
 import { TemplateEditor } from "@/components/template-editor";
 import { ShareTemplate } from "@/components/share-template";
+import { ArchiveButton } from "@/components/archived-list";
 import { colorOf } from "@/lib/colors";
 import { kg } from "@/lib/format";
 
@@ -43,8 +44,9 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
 
   return (
     <div>
-      <PageHeader title={t.name} back="/log" />
+      <PageHeader title={t.name} back="/me/saved" right={<ArchiveButton kind="workout" id={t.id} archived={!!t.archived_at} />} />
       <div className="space-y-5 px-4">
+        {t.archived_at && <p className="rounded-lg bg-raised px-4 py-3 text-[14px] text-mute">Archived. It&apos;s hidden from the Log tab; exercise history is kept. Restore it to use it again.</p>}
         <Link href={`/log/workout?template=${t.id}`} className="btn btn-primary w-full text-[17px]" style={{ background: colorOf(t.color) }}>
           <Play size={18} fill="currentColor" /> Start {t.name}
         </Link>

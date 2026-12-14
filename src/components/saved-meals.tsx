@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
-import { deleteSavedMeal, saveSavedMeal } from "@/app/actions/food";
+import { Archive, Pencil, Plus } from "lucide-react";
+import { archiveSavedMeal, saveSavedMeal } from "@/app/actions/food";
 import type { Macros } from "@/lib/types";
 
 type Meal = { id: string; name: string } & Macros;
@@ -58,8 +58,8 @@ export function SavedMeals({ meals }: { meals: Meal[] }) {
               <button aria-label={`Edit ${m.name}`} className="flex h-9 w-9 items-center justify-center rounded-full text-mute active:bg-raised" onClick={() => { setEditing(m.id); setF({ name: m.name, kcal: String(m.kcal), protein_g: String(m.protein_g), carbs_g: String(m.carbs_g), fat_g: String(m.fat_g) }); }}>
                 <Pencil size={16} />
               </button>
-              <button aria-label={`Delete ${m.name}`} disabled={pending} className="flex h-9 w-9 items-center justify-center rounded-full text-mute active:bg-raised" onClick={() => start(() => deleteSavedMeal(m.id))}>
-                <Trash2 size={16} />
+              <button aria-label={`Archive ${m.name}`} disabled={pending} className="flex h-9 w-9 items-center justify-center rounded-full text-mute active:bg-raised" onClick={() => start(() => archiveSavedMeal(m.id, true))}>
+                <Archive size={16} />
               </button>
             </li>
           ),

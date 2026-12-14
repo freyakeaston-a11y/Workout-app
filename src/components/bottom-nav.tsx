@@ -7,8 +7,8 @@ const items = [
   { href: "/me", label: "Me", icon: User },
   { href: "/", label: "Feed", icon: Home },
   { href: "/log", label: "Log", icon: Plus, primary: true },
-  { href: "/friends", label: "Friends", icon: Users },
   { href: "/schedule", label: "Week", icon: CalendarDays },
+  { href: "/friends", label: "Friends", icon: Users },
 ];
 
 export function BottomNav() {

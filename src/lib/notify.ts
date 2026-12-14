@@ -43,14 +43,18 @@ export async function notify({ userIds, actorId, activityId, kind, body, url, li
 /** Followers who turned on the bell for this person. */
 export async function notifyFollowers(actorId: string, actorName: string, activityId: string, body: string) {
   const admin = createAdminClient();
-  const { data } = await admin
-    .from("follows")
-    .select("follower_id")
-    .eq("followee_id", actorId)
-    .eq("status", "accepted")
-    .eq("notify", true);
+  const [{ data }, { data: act }, { data: owner }] = await Promise.all([
+    admin.from("follows").select("follower_id, share").eq("followee_id", actorId).eq("status", "accepted").eq("notify", true),
+    admin.from("activities").select("type, is_private").eq("id", activityId).maybeSingle(),
+    admin.from("profiles").select("public_share").eq("id", actorId).maybeSingle(),
+  ]);
+  if (act?.is_private) return;
+  // Only people allowed to see this kind of post hear about it.
+  const t = act?.type as string | undefined;
+  const cat = t === "workout" ? "workouts" : t === "meal" || t === "macros" ? "meals" : t === "week" ? "scores" : "activities";
+  const pub = (owner?.public_share as string[] | null) ?? ["workouts", "activities", "meals"];
   await notify({
-    userIds: (data ?? []).map((r) => r.follower_id),
+    userIds: (data ?? []).filter((r) => ((r.share as string[] | null) ?? pub).includes(cat)).map((r) => r.follower_id),
     actorId,
     activityId,
     kind: "activity",

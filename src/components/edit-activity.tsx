@@ -22,6 +22,7 @@ export function EditActivity({ activity, sets: initialSets }: { activity: Activi
   const [when, setWhen] = useState(toLocal(activity.performed_at));
   const [meal, setMeal] = useState({ meal: String(d.meal ?? "lunch"), kcal: String(d.kcal ?? ""), protein_g: String(d.protein_g ?? ""), carbs_g: String(d.carbs_g ?? ""), fat_g: String(d.fat_g ?? "") });
   const [run, setRun] = useState({ distance_km: String(d.distance_km ?? ""), time: d.duration_s ? duration(Number(d.duration_s)) : "", route_note: String(d.route_note ?? "") });
+  const [act, setAct] = useState({ minutes: String(d.minutes ?? ""), intensity: String(d.intensity ?? "moderate") });
   const [swim, setSwim] = useState({ pool_length_m: String(d.pool_length_m ?? "25"), lengths: String(d.lengths ?? ""), time: d.duration_s ? duration(Number(d.duration_s)) : "" });
   const [sets, setSets] = useState(initialSets.map((s) => ({ ...s, reps: String(s.reps), weight: String(s.weight_kg) })));
   const [pending, start] = useTransition();
@@ -43,6 +44,7 @@ export function EditActivity({ activity, sets: initialSets }: { activity: Activi
             meal: activity.type === "meal" ? { meal: meal.meal, kcal: Number(meal.kcal), protein_g: Number(meal.protein_g), carbs_g: Number(meal.carbs_g), fat_g: Number(meal.fat_g) } : undefined,
             run: activity.type === "run" ? { distance_km: Number(run.distance_km.replace(",", ".")), duration_s: parseDuration(run.time) || 0, route_note: run.route_note } : undefined,
             swim: activity.type === "swim" ? { pool_length_m: Number(swim.pool_length_m), lengths: Number(swim.lengths), duration_s: parseDuration(swim.time) || 0 } : undefined,
+            activity: activity.type === "activity" ? { minutes: Number(act.minutes) || 0, intensity: act.intensity } : undefined,
             sets: activity.type === "workout" ? sets.map((s) => ({ exercise_id: s.exercise_id, reps: Number(s.reps) || 0, weight_kg: Number(s.weight.replace(",", ".")) || 0, feel: s.feel })) : undefined,
           });
           if ("error" in r) return setError(r.error);
@@ -93,6 +95,19 @@ export function EditActivity({ activity, sets: initialSets }: { activity: Activi
         </div>
       )}
 
+      {activity.type === "activity" && (
+        <div className="card grid grid-cols-2 gap-3 p-4">
+          <label className="text-[12px] text-mute">Minutes<input className="field tabular mt-1" inputMode="numeric" value={act.minutes} onChange={(e) => setAct({ ...act, minutes: e.target.value })} /></label>
+          <label className="text-[12px] text-mute">
+            Effort
+            <select className="field mt-1" value={act.intensity} onChange={(e) => setAct({ ...act, intensity: e.target.value })}>
+              <option value="light">Light</option>
+              <option value="moderate">Moderate</option>
+              <option value="heavy">Heavy</option>
+            </select>
+          </label>
+        </div>
+      )}
       {activity.type === "workout" &&
         groups.map((exId) => {
           const rows = sets.map((s, i) => ({ s, i })).filter((x) => x.s.exercise_id === exId);

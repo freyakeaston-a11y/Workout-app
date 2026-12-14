@@ -24,7 +24,7 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
   const [view, week, { data: saved }] = await Promise.all([
     loadDay(supabase, user.id, day, offset),
     loadWeek(supabase, user.id, weekStart, offset),
-    supabase.from("saved_meals").select("*").eq("user_id", user.id).order("name"),
+    supabase.from("saved_meals").select("*").eq("user_id", user.id).is("archived_at", null).order("name"),
   ]);
 
   return (

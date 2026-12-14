@@ -19,7 +19,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ id: s
   const friends = mine && item.type === "meal" ? await friendsOf(supabase, user.id) : [];
   return (
     <div>
-      <PageHeader title={item.title} back="/" right={item.user_id === user.id ? <OwnerMenu id={item.id} isPrivate={item.is_private} editable={["workout", "meal", "run", "swim"].includes(item.type)} /> : null} />
+      <PageHeader title={item.title} back="/" right={item.user_id === user.id ? <OwnerMenu id={item.id} isPrivate={item.is_private} editable={["workout", "meal", "run", "swim", "activity"].includes(item.type)} /> : null} />
       <div className="space-y-4 px-4">
         <ActivityCard item={item} me={user.id} full />
         {mine && item.type === "meal" && <ShareMeal activityId={item.id} friends={friends} />}
