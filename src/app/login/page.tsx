@@ -4,6 +4,12 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { createClient as createSupabase } from "@supabase/supabase-js";
 
+/** Where to go after signing in: back to the page that sent you here (e.g. a shared workout link). */
+function nextPath() {
+  const n = new URLSearchParams(window.location.search).get("next");
+  return n && n.startsWith("/") && !n.startsWith("//") ? n : "/";
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<"in" | "up" | "forgot">("in");
@@ -36,7 +42,7 @@ export default function LoginPage() {
     } else if (mode === "in") {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setMsg(error.message);
-      else router.replace("/");
+      else router.replace(nextPath());
     } else {
       const { data, error } = await supabase.auth.signUp({
         email,
@@ -48,7 +54,7 @@ export default function LoginPage() {
       });
       if (error) setMsg(error.message);
       else if (!data.session) setMsg("Check your email to confirm your account, then sign in.");
-      else router.replace("/");
+      else router.replace(nextPath());
     }
     setBusy(false);
   }

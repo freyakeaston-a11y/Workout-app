@@ -24,8 +24,17 @@ export default async function LogPage() {
     supabase.from("activities").select("id").eq("user_id", user.id).eq("type", "workout").like("data->>import_id", "split:%").limit(1),
     canImportSplitHistory(user.id),
   ]);
-  const names = new Set((templates ?? []).map((t) => t.name.toLowerCase()));
-  const missingSplit = SPLIT.some((d) => !names.has(d.name.toLowerCase()));
+  // The split is "missing" if a day's workout doesn't exist yet or lacks some of the plan's exercises.
+  const splitIds = (templates ?? []).filter((t) => SPLIT.some((d) => d.name.toLowerCase() === t.name.toLowerCase())).map((t) => t.id);
+  const { data: splitRows } = splitIds.length
+    ? await supabase.from("template_exercises").select("template_id, exercises(name)").in("template_id", splitIds)
+    : { data: [] as { template_id: string; exercises: unknown }[] };
+  const missingSplit = SPLIT.some((d) => {
+    const t = (templates ?? []).find((x) => x.name.toLowerCase() === d.name.toLowerCase());
+    if (!t) return true;
+    const have = new Set((splitRows ?? []).filter((r) => r.template_id === t.id).map((r) => ((r.exercises as { name?: string } | null)?.name ?? "").toLowerCase()));
+    return d.exercises.some((e) => !have.has(e.name.toLowerCase()));
+  });
   const offerHistory = owner && !imported?.length;
 
   return (

@@ -122,6 +122,7 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
           lastSynced={integ?.last_synced_at ?? null}
           lastError={integ?.last_error ?? null}
           todayKey={todayKey}
+          notes={((integ?.state as { last_notes?: string[] } | null)?.last_notes ?? [])}
           flash={sp.health === "connected" ? "Connected to athletedata. Your data is syncing now." : sp.health === "error" ? `Couldn't connect: ${sp.msg ?? "unknown error"}` : null}
         />
       </div>

@@ -79,10 +79,19 @@ async function finish(
 
 async function saveWorkoutImpl(input: Common & {
   template_id?: string | null;
-  duration_min?: number;
+  duration_min?: number | null;
+  device?: { started_at: string; kcal: number | null; avg_hr: number | null; source: string | null } | null;
   exercises: { exercise_id: string; name: string; feel?: "easy" | "doable" | "hard" | null; sets: { reps: number; weight_kg: number }[] }[];
 }) {
-  const ctx = await insertActivity("workout", input, { template_id: input.template_id ?? null, duration_min: input.duration_min ?? null });
+  const ctx = await insertActivity(
+    "workout",
+    { ...input, performed_at: input.device?.started_at ?? input.performed_at },
+    {
+      template_id: input.template_id ?? null,
+      duration_min: input.duration_min ?? null,
+      ...(input.device ? { kcal: input.device.kcal, avg_hr: input.device.avg_hr, device_source: input.device.source, device_started_at: input.device.started_at } : {}),
+    },
+  );
   const sets = input.exercises.flatMap((e) =>
     e.sets
       .filter((s) => s.reps > 0)

@@ -9,11 +9,11 @@ export const dynamic = "force-dynamic";
 
 export default async function SharedPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { supabase, user } = await requireUser();
-  const { data: share } = await supabase.from("template_shares").select("*").eq("id", id).or(`to_user.eq.${user.id},from_user.eq.${user.id}`).maybeSingle();
-  if (!share) notFound();
-  // The share row proves you were sent it, so read the workout with the server key.
+  const { user } = await requireUser();
+  // The share row proves you were sent it (or it's an open link), so read the workout with the server key.
   const admin = createAdminClient();
+  const { data: share } = await admin.from("template_shares").select("*").eq("id", id).maybeSingle();
+  if (!share || (share.to_user && share.to_user !== user.id && share.from_user !== user.id)) notFound();
   const [{ data: t }, { data: rows }, { data: from }] = await Promise.all([
     admin.from("workout_templates").select("name, color").eq("id", share.template_id).maybeSingle(),
     admin.from("template_exercises").select("id, target_sets, target_reps, exercises(name)").eq("template_id", share.template_id).order("position"),
@@ -37,7 +37,8 @@ export default async function SharedPage({ params }: { params: Promise<{ id: str
             </li>
           ))}
         </ul>
-        {share.to_user === user.id && <CopySharedButton shareId={share.id} copiedId={share.copied_template_id} />}
+        {share.from_user !== user.id && <CopySharedButton shareId={share.id} copiedId={share.to_user ? share.copied_template_id : null} />}
+        {share.from_user === user.id && <p className="text-center text-[13px] text-mute">This is your share link. Anyone with the app who opens it can add a copy.</p>}
         <p className="text-center text-[12px] text-mute">You&apos;ll get your own copy with the same exercises, sets and reps. Weights start blank so you can use your own.</p>
       </div>
     </div>

@@ -33,21 +33,30 @@ export async function loadFourDaySplit(withHistory: boolean): Promise<{ ok: true
     for (const [pos, day] of SPLIT.entries()) {
       for (const e of day.exercises) exIds.set(e.key, await exerciseId(e.name, e.group));
       const have = (existing ?? []).find((t) => t.name.toLowerCase() === day.name.toLowerCase());
-      if (have) {
-        templateIds.set(day.key, have.id);
-        await supabase.from("workout_templates").update({ eyebrow: day.eyebrow, position: pos }).eq("id", have.id);
-        const { count } = await supabase.from("template_exercises").select("id", { count: "exact", head: true }).eq("template_id", have.id);
-        if (count) continue; // keep a workout you've already set up
+      let tid = have?.id as string | undefined;
+      if (tid) {
+        await supabase.from("workout_templates").update({ eyebrow: day.eyebrow, position: pos }).eq("id", tid);
+      } else {
+        tid = (await supabase.from("workout_templates").insert({ user_id: user.id, name: day.name, color: day.color, eyebrow: day.eyebrow, position: pos }).select("id").single()).data?.id;
+        if (!tid) throw new Error("Couldn't create the workout");
       }
-      const tid =
-        have?.id ??
-        (await supabase.from("workout_templates").insert({ user_id: user.id, name: day.name, color: day.color, eyebrow: day.eyebrow, position: pos }).select("id").single()).data?.id;
-      if (!tid) throw new Error("Couldn't create the workout");
       templateIds.set(day.key, tid);
-      const { error } = await supabase.from("template_exercises").insert(
-        day.exercises.map((e, i) => ({ template_id: tid, exercise_id: exIds.get(e.key)!, position: i, target_sets: e.sets, target_reps: e.reps, target_text: e.target, ref_text: e.ref })),
-      );
-      if (error) throw new Error(error.message);
+      // Fill in the plan: add any of its exercises the workout is missing (keeping ones you added yourself, at the end).
+      const { data: current } = await supabase.from("template_exercises").select("id, exercise_id").eq("template_id", tid);
+      const extra = (current ?? []).filter((c) => !day.exercises.some((e) => exIds.get(e.key) === c.exercise_id));
+      let added = 0;
+      for (const [i, e] of day.exercises.entries()) {
+        const row = { position: i, target_sets: e.sets, target_reps: e.reps, target_text: e.target, ref_text: e.ref };
+        const mine = (current ?? []).find((c) => c.exercise_id === exIds.get(e.key));
+        if (mine) await supabase.from("template_exercises").update(row).eq("id", mine.id);
+        else {
+          const { error } = await supabase.from("template_exercises").insert({ ...row, template_id: tid, exercise_id: exIds.get(e.key)! });
+          if (error) throw new Error(error.message);
+          added++;
+        }
+      }
+      for (const [j, c] of extra.entries()) await supabase.from("template_exercises").update({ position: day.exercises.length + j }).eq("id", c.id);
+      if (!added && have) continue;
       workouts++;
     }
 

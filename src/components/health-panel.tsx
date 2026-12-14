@@ -6,7 +6,7 @@ import { saveHealthManual } from "@/app/actions/plan";
 import { timeAgo } from "@/lib/format";
 
 
-export function HealthPanel({ connected, lastSynced, lastError, todayKey, flash }: { connected: boolean; lastSynced: string | null; lastError: string | null; todayKey: string; flash: string | null }) {
+export function HealthPanel({ connected, lastSynced, lastError, todayKey, flash, notes = [] }: { connected: boolean; lastSynced: string | null; lastError: string | null; todayKey: string; flash: string | null; notes?: string[] }) {
   const router = useRouter();
   const [syncing, startSync] = useTransition();
   const [saving, startSave] = useTransition();
@@ -50,6 +50,12 @@ export function HealthPanel({ connected, lastSynced, lastError, todayKey, flash 
         )}
         {connected && lastError && !msg && <p className="rounded-lg bg-danger/12 px-3 py-2 text-[13px] text-danger">Last sync failed: {lastError}</p>}
         {msg && <p className="rounded-xl bg-raised px-3 py-2 text-[14px]">{msg}</p>}
+        {connected && notes.length > 0 && (
+          <details className="text-[12px] text-mute">
+            <summary className="cursor-pointer">What the last sync got</summary>
+            <ul className="mt-1 space-y-1 break-words">{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+          </details>
+        )}
         {connected && (
           <button
             className="text-[13px] text-mute underline"

@@ -117,6 +117,13 @@ function Stats({ item }: { item: FeedItem }) {
   }
   return (
     <div className="space-y-3">
+      {(item.data.duration_min != null || item.data.kcal != null) && (
+        <p className="tabular text-[12px] text-mute">
+          {[item.data.duration_min != null && `${item.data.duration_min} min`, item.data.kcal != null && `${item.data.kcal} kcal`, item.data.avg_hr != null && `avg ${item.data.avg_hr} bpm`, item.data.device_source && `from ${item.data.device_source}`]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
       <div className="grid grid-cols-3 gap-3">
         <Stat label="Exercises" value={`${byExercise.size}`} />
         <Stat label="Sets" value={`${item.sets.length}`} />

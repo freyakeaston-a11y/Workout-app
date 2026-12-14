@@ -125,6 +125,7 @@ const PREFERRED = [
   "get_daily_metrics",
   "garmin_get_sleep",
   "whoop_get_sleep",
+  "oura_get_workouts",
 ];
 
 /** Picks the tools that return sleep and steps. Device-specific tools for devices you haven't linked just return nothing. */
@@ -135,6 +136,8 @@ export function pickTools<T extends { name: string }>(tools: T[]): T[] {
     (t) => !SKIP.test(t.name) && !out.includes(t) && /apple_health.*(step|activity|daily|summary)|(^|_)steps?($|_)|daily_activity|daily_summar/.test(t.name),
   );
   out.push(...extra.slice(0, 3));
+  const workouts = tools.filter((t) => !out.includes(t) && /^(apple_health|oura)_.*workouts?$|^apple_health_get_workouts?/.test(t.name));
+  out.push(...workouts.slice(0, 2));
   if (out.length) return out.slice(0, 10);
   // Unknown tool names: fall back to anything that looks like sleep or steps.
   const usable = tools.filter((t) => !SKIP.test(t.name));
@@ -178,8 +181,27 @@ const Days = z.object({
       steps: z.number().nullable(),
     }),
   ),
+  workouts: z
+    .array(
+      z.object({
+        start: z.string().describe("ISO 8601 start time with timezone offset"),
+        end: z.string().nullable().describe("ISO 8601 end time with timezone offset"),
+        activity: z.string().nullable().describe("e.g. strength_training, walking, running"),
+        kcal: z.number().nullable().describe("Active calories burned"),
+        avg_hr: z.number().nullable().describe("Average heart rate, bpm"),
+        max_hr: z.number().nullable().describe("Max heart rate, bpm"),
+      }),
+    )
+    .describe("Every workout session recorded by the device, from the workout tool results"),
   source: z.string().describe("Which device or app the data came from, e.g. 'Oura' or 'Apple Health'"),
 });
+
+/** What each athletedata tool returned last sync, shown on the Sleep and steps screen to help fix problems. */
+async function saveDebug(userId: string, notes: string[]) {
+  const admin = createAdminClient();
+  const { data } = await admin.from("integrations").select("state").eq("user_id", userId).eq("provider", PROVIDER).maybeSingle();
+  if (data) await admin.from("integrations").update({ state: { ...(data.state as object), last_notes: notes.slice(0, 12) } }).eq("user_id", userId).eq("provider", PROVIDER);
+}
 
 /** Pulls the last few days of sleep and steps for one person and saves them. */
 export async function syncHealth(userId: string, days = 7) {
@@ -200,6 +222,7 @@ async function syncHealthInner(userId: string, days: number): Promise<{ ok: true
   const transport = new StreamableHTTPClientTransport(new URL(ATHLETEDATA_URL), { authProvider: provider });
   const outputs: string[] = [];
   const tried: string[] = [];
+  const notes: string[] = [];
   try {
     await client.connect(transport);
     const { tools } = await client.listTools();
@@ -208,16 +231,28 @@ async function syncHealthInner(userId: string, days: number): Promise<{ ok: true
     for (const tool of picked) {
       tried.push(tool.name);
       const args = argsFor(tool.inputSchema as Parameters<typeof argsFor>[0], days);
-      if (!args) continue;
+      if (!args) {
+        notes.push(`${tool.name}: skipped (needs ${JSON.stringify((tool.inputSchema as { required?: string[] }).required ?? [])})`);
+        continue;
+      }
       try {
         const res = await client.callTool({ name: tool.name, arguments: args });
-        const text = (res.content as { type: string; text?: string }[])
-          .filter((c) => c.type === "text")
-          .map((c) => c.text)
+        const text = [
+          ...((res.content as { type: string; text?: string }[]) ?? []).filter((c) => c.type === "text").map((c) => c.text ?? ""),
+          // Some tools return their data as structured JSON instead of text.
+          res.structuredContent ? JSON.stringify(res.structuredContent) : "",
+        ]
+          .filter(Boolean)
           .join("\n");
-        if (text && !res.isError && !/no data|not connected|no .*linked/i.test(text.slice(0, 200))) outputs.push(`### ${tool.name}\n${text.slice(0, 40000)}`);
-      } catch {
-        // One tool failing (e.g. a device the person hasn't linked) shouldn't stop the others.
+        const snippet = text.replace(/\s+/g, " ").slice(0, 90);
+        if (res.isError) notes.push(`${tool.name}: error "${snippet}"`);
+        else if (!text) notes.push(`${tool.name}: empty`);
+        else {
+          notes.push(`${tool.name}: ${text.length} chars "${snippet}"`);
+          outputs.push(`### ${tool.name} (arguments ${JSON.stringify(args)})\n${text.slice(0, 40000)}`);
+        }
+      } catch (e) {
+        notes.push(`${tool.name}: failed ${(e as Error).message.slice(0, 80)}`);
       }
     }
   } catch (err) {
@@ -225,7 +260,8 @@ async function syncHealthInner(userId: string, days: number): Promise<{ ok: true
   } finally {
     await client.close().catch(() => {});
   }
-  if (!outputs.length) return { error: `athletedata returned no sleep or step data (asked: ${tried.join(", ")}). Check your Oura ring or Apple Health is linked in athletedata.` };
+  await saveDebug(userId, notes);
+  if (!outputs.length) return { error: `athletedata returned no sleep or step data. ${notes.join(" | ").slice(0, 220)}` };
 
   // The tools return free-form text, so Claude turns it into rows.
   const anthropic = new Anthropic();
@@ -239,7 +275,7 @@ async function syncHealthInner(userId: string, days: number): Promise<{ ok: true
       {
         role: "user",
         content:
-          `Extract one row per day of sleep and step data from these health tool results. ` +
+          `Extract one row per day of sleep and step data, plus every recorded workout session, from these health tool results. ` +
           `Durations given in seconds must be converted to minutes. If a night has several sleep periods, add up the main ones for that day. ` +
           `Use null for anything not present. Do not invent values.\n\n${outputs.join("\n\n")}`,
       },
@@ -247,6 +283,7 @@ async function syncHealthInner(userId: string, days: number): Promise<{ ok: true
   });
   const parsed = res.parsed_output;
   if (!parsed) return { error: "Couldn't read the health data." };
+  if (!parsed.days.length && !parsed.workouts.length) return { error: `athletedata answered but had no days in it. ${notes.join(" | ").slice(0, 220)}` };
 
   const r = (v: number | null) => (v == null ? null : Math.round(v));
   const rows = parsed.days
@@ -280,5 +317,19 @@ async function syncHealthInner(userId: string, days: number): Promise<{ ok: true
     const { error } = await admin.from("daily_health").upsert(merged);
     if (error) return { error: `Couldn't save health data: ${error.message}` };
   }
+  const sessions = parsed.workouts
+    .filter((w) => !isNaN(Date.parse(w.start)))
+    .map((w) => ({
+      user_id: userId,
+      started_at: new Date(w.start).toISOString(),
+      ended_at: w.end && !isNaN(Date.parse(w.end)) ? new Date(w.end).toISOString() : null,
+      activity: w.activity?.slice(0, 60) ?? null,
+      kcal: r(w.kcal),
+      avg_hr: r(w.avg_hr),
+      max_hr: r(w.max_hr),
+      source: parsed.source.slice(0, 40),
+      updated_at: new Date().toISOString(),
+    }));
+  if (sessions.length) await admin.from("device_workouts").upsert(sessions);
   return { ok: true, days: rows.length };
 }

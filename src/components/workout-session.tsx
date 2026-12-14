@@ -1,13 +1,13 @@
 "use client";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Plus, Target, TrendingUp } from "lucide-react";
+import { Check, HeartPulse, Plus, RefreshCw, Target, TrendingUp, Watch } from "lucide-react";
 import { saveWorkout } from "@/app/actions/log";
 import { ensureExercise } from "@/app/actions/plan";
 import { PrivacyToggle } from "@/components/form-bits";
 import { Confetti } from "@/components/confetti";
-import { duration, kg } from "@/lib/format";
+import { kg } from "@/lib/format";
 import type { LastTime, Suggestion } from "@/lib/suggest";
 import type { Feel } from "@/lib/types";
 
@@ -30,26 +30,41 @@ export type SessionExercise = {
   sets: SetInput[];
 };
 
+export type DeviceWorkout = { started_at: string; ended_at: string | null; activity: string | null; kcal: number | null; avg_hr: number | null; source: string | null };
+const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const minutesOf = (d: DeviceWorkout) => (d.ended_at ? Math.round((new Date(d.ended_at).getTime() - new Date(d.started_at).getTime()) / 60000) : null);
+
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const setsSummary = (sets: { reps: number; weight: number }[]) => sets.map((s) => `${s.weight > 0 ? `${s.weight}kg` : "–"} × ${s.reps}`).join(" · ");
 
-export function WorkoutSession({ title, templateId, initial, days }: { title: string; templateId: string | null; initial: SessionExercise[]; days: { id: string; name: string; eyebrow: string | null }[] }) {
+export function WorkoutSession({
+  title,
+  templateId,
+  initial,
+  days,
+  device = [],
+  connected = false,
+}: {
+  title: string;
+  templateId: string | null;
+  initial: SessionExercise[];
+  days: { id: string; name: string; eyebrow: string | null }[];
+  device?: DeviceWorkout[];
+  connected?: boolean;
+}) {
   const router = useRouter();
   const [exercises, setExercises] = useState(initial);
   const [name, setName] = useState(title);
   const [notes, setNotes] = useState("");
   const [isPrivate, setPrivate] = useState(false);
   const [newEx, setNewEx] = useState("");
-  const [started] = useState(() => Date.now());
-  const [now, setNow] = useState(() => Date.now());
+  // Time comes from the workout you tracked on your ring or watch, not a timer here.
+  const [deviceAt, setDeviceAt] = useState<string | null>(device[0]?.started_at ?? null);
+  const [syncing, startSync] = useTransition();
+  const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [result, setResult] = useState<{ id: string; levelUps: string[]; weightUp?: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
 
   const patchEx = (ei: number, fn: (x: SessionExercise) => SessionExercise) => setExercises((xs) => xs.map((x, i) => (i === ei ? fn(x) : x)));
   const update = (ei: number, si: number, patch: Partial<SetInput>) => patchEx(ei, (x) => ({ ...x, sets: x.sets.map((s, j) => (j === si ? { ...s, ...patch } : s)) }));
@@ -100,12 +115,14 @@ export function WorkoutSession({ title, templateId, initial, days }: { title: st
         .filter((e) => e.sets.length);
       if (!payload.length) return setError("Nothing to save yet. Add a weight or reps first.");
       try {
+        const d = device.find((x) => x.started_at === deviceAt) ?? null;
         const r = await saveWorkout({
           title: name || title,
           notes,
           is_private: isPrivate,
           template_id: templateId,
-          duration_min: Math.round((Date.now() - started) / 60000),
+          duration_min: d ? minutesOf(d) : null,
+          device: d ? { started_at: d.started_at, kcal: d.kcal, avg_hr: d.avg_hr, source: d.source } : null,
           exercises: payload,
         });
         if ("error" in r) return setError(r.error);
@@ -133,9 +150,59 @@ export function WorkoutSession({ title, templateId, initial, days }: { title: st
         </div>
       )}
 
-      <div className="flex items-center justify-between rounded-lg border border-line px-4 py-2.5 text-[13px]">
-        <span className="text-mute">Time</span>
-        <span className="font-display tabular text-[18px] font-semibold">{duration((now - started) / 1000)}</span>
+      <div className="rounded-lg border border-line px-3 py-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-[13px] font-semibold"><Watch size={14} className="text-mute" /> From your ring or watch</span>
+          {connected && (
+            <button
+              type="button"
+              disabled={syncing}
+              onClick={() =>
+                startSync(async () => {
+                  setSyncMsg(null);
+                  const r = await fetch("/api/athletedata/sync", { method: "POST" }).then((x) => x.json()).catch(() => ({ error: "Network error" }));
+                  if (r.error) setSyncMsg(r.error);
+                  router.refresh();
+                })
+              }
+              className="flex items-center gap-1 text-[12px] font-semibold text-mute"
+            >
+              <RefreshCw size={13} className={syncing ? "animate-spin" : ""} /> {syncing ? "Syncing…" : "Sync"}
+            </button>
+          )}
+        </div>
+        {device.length > 0 ? (
+          <div className="mt-2 space-y-1.5">
+            {device.map((d) => {
+              const on = d.started_at === deviceAt;
+              const mins = minutesOf(d);
+              return (
+                <button
+                  key={d.started_at}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setDeviceAt(on ? null : d.started_at)}
+                  className={`flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-left text-[13px] ${on ? "border-accent bg-accent/12" : "border-line"}`}
+                >
+                  <span>
+                    <span className="font-semibold capitalize">{(d.activity ?? "Workout").replace(/_/g, " ")}</span>
+                    <span className="text-mute"> · {clock(d.started_at)}{d.ended_at ? `–${clock(d.ended_at)}` : ""}</span>
+                  </span>
+                  <span className="tabular flex items-center gap-2 text-mute">
+                    {mins != null && <span className="font-semibold text-ink">{mins} min</span>}
+                    {d.kcal != null && <span>{d.kcal} kcal</span>}
+                    {d.avg_hr != null && <span className="flex items-center gap-0.5"><HeartPulse size={12} />{d.avg_hr}</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="mt-1 text-[12px] text-mute">
+            {connected ? "No workout from today yet. Start one on your Oura app or watch; tap Sync once it's saved there." : <>Connect athletedata on <Link href="/health" className="underline">Sleep and steps</Link> to take the time from Oura.</>}
+          </p>
+        )}
+        {syncMsg && <p className="mt-1 text-[12px] text-danger">{syncMsg}</p>}
       </div>
 
       {exercises.map((ex, ei) => {

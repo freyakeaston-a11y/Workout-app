@@ -33,10 +33,12 @@ export async function shareTemplate(templateId: string, toUserId: string) {
 /** Copies a workout someone shared with you into your own workouts (exercises, sets and reps; your own weights). */
 export async function copySharedTemplate(shareId: string): Promise<{ id: string } | { error: string }> {
   const { supabase, user } = await requireUser();
-  const { data: share } = await supabase.from("template_shares").select("*").eq("id", shareId).eq("to_user", user.id).single();
-  if (!share) return { error: "That share isn't for you." };
-  if (share.copied_template_id) return { id: share.copied_template_id };
   const admin = createAdminClient();
+  // Sent to you, or a share link (no recipient) that anyone signed in can use.
+  const { data: share } = await admin.from("template_shares").select("*").eq("id", shareId).maybeSingle();
+  if (!share || (share.to_user && share.to_user !== user.id)) return { error: "That share isn't for you." };
+  if (share.from_user === user.id) return { error: "That's your own workout." };
+  if (share.to_user && share.copied_template_id) return { id: share.copied_template_id };
   const [{ data: t }, { data: rows }] = await Promise.all([
     admin.from("workout_templates").select("name, color").eq("id", share.template_id).single(),
     admin.from("template_exercises").select("position, target_sets, target_reps, exercises(name)").eq("template_id", share.template_id).order("position"),
@@ -52,8 +54,20 @@ export async function copySharedTemplate(shareId: string): Promise<{ id: string 
     if (!exId) continue;
     await supabase.from("template_exercises").insert({ template_id: mine.id, exercise_id: exId, position: r.position, target_sets: r.target_sets, target_reps: r.target_reps, target_weight_kg: null });
   }
-  await admin.from("template_shares").update({ copied_template_id: mine.id }).eq("id", shareId);
+  if (share.to_user) await admin.from("template_shares").update({ copied_template_id: mine.id }).eq("id", shareId);
   revalidatePath("/log");
   revalidatePath("/me");
   return { id: mine.id };
+}
+
+/** A link to one of your workouts that anyone signed in to the app can open and copy. */
+export async function createShareLink(templateId: string): Promise<{ path: string } | { error: string }> {
+  const { supabase, user } = await requireUser();
+  const { data: t } = await supabase.from("workout_templates").select("id").eq("id", templateId).eq("user_id", user.id).single();
+  if (!t) return { error: "That workout isn't yours to share." };
+  const { data: existing } = await supabase.from("template_shares").select("id").eq("template_id", t.id).eq("from_user", user.id).is("to_user", null).limit(1);
+  if (existing?.length) return { path: `/shared/${existing[0]!.id}` };
+  const { data, error } = await supabase.from("template_shares").insert({ template_id: t.id, from_user: user.id, to_user: null }).select("id").single();
+  if (error || !data) return { error: error?.message ?? "Couldn't make a link." };
+  return { path: `/shared/${data.id}` };
 }

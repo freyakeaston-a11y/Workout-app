@@ -14,7 +14,7 @@ export function SplitLoader({ offerHistory }: { offerHistory: boolean }) {
     <div className="card space-y-3 p-4">
       <div>
         <div className="text-[15px] font-semibold">Load the four-day split</div>
-        <div className="text-[13px] text-mute">Shoulders, Arms, Quads &amp; Glutes, Hamstrings &amp; Abs, with targets and starting weights.</div>
+        <div className="text-[13px] text-mute">Shoulders, Arms, Quads &amp; Glutes, Hamstrings &amp; Abs, with targets and starting weights. Workouts you already have with these names get the missing exercises added; nothing is removed.</div>
       </div>
       {offerHistory && (
         <label className="flex items-center gap-2 text-[14px]">
@@ -29,7 +29,7 @@ export function SplitLoader({ offerHistory }: { offerHistory: boolean }) {
           start(async () => {
             const r = await loadFourDaySplit(history);
             if ("error" in r) return setMsg(r.error);
-            setMsg(`Added ${r.workouts} workout${r.workouts === 1 ? "" : "s"}${r.sessions ? ` and ${r.sessions} past sessions` : ""}.`);
+            setMsg(`Updated ${r.workouts} workout${r.workouts === 1 ? "" : "s"}${r.sessions ? ` and added ${r.sessions} past sessions` : ""}.`);
             router.refresh();
           })
         }

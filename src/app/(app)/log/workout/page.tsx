@@ -1,9 +1,15 @@
 import Link from "next/link";
 import { Pencil } from "lucide-react";
+import { after } from "next/server";
 import { requireUser } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { syncHealth } from "@/lib/athletedata";
+import { viewerClock } from "@/lib/time";
 import { PageHeader } from "@/components/page-header";
 import { WorkoutSession, type SessionExercise } from "@/components/workout-session";
 import { suggestNext } from "@/lib/suggest";
+import { ShareTemplate } from "@/components/share-template";
+import { friendsOf } from "@/lib/friends";
 import type { Feel } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +29,18 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
       : Promise.resolve({ data: [] as never[] }),
   ]);
   const title = t?.name ?? "Workout";
+
+  // Today's workouts from Oura / Apple Watch, to take the time from (refreshed in the background).
+  const { startOfDay } = await viewerClock();
+  const [{ data: device }, { data: integ }, friends] = await Promise.all([
+    supabase.from("device_workouts").select("*").eq("user_id", user.id).gte("started_at", new Date(startOfDay.getTime() - 6 * 3600000).toISOString()).order("started_at", { ascending: false }),
+    createAdminClient().from("integrations").select("last_synced_at, state").eq("user_id", user.id).eq("provider", "athletedata").maybeSingle(),
+    t ? friendsOf(supabase, user.id) : Promise.resolve([]),
+  ]);
+  const connected = !!(integ?.state as { tokens?: unknown } | null)?.tokens;
+  if (connected && (!integ?.last_synced_at || Date.now() - new Date(integ.last_synced_at).getTime() > 30 * 60000)) {
+    after(() => syncHealth(user.id, 2).then(() => undefined).catch(() => undefined));
+  }
 
   let exercises: SessionExercise[] = (t ? rows ?? [] : []).map((r) => {
     const e = r.exercises as unknown as { id: string; name: string; goal_weight_kg: number | null; goal_reps: number | null };
@@ -77,7 +95,14 @@ export default async function WorkoutPage({ searchParams }: { searchParams: Prom
         templateId={t?.id ?? null}
         initial={exercises}
         days={(templates ?? []).map((x) => ({ id: x.id, name: x.name, eyebrow: x.eyebrow }))}
+        device={(device ?? []).map((d) => ({ started_at: d.started_at, ended_at: d.ended_at, activity: d.activity, kcal: d.kcal, avg_hr: d.avg_hr, source: d.source }))}
+        connected={connected}
       />
+      {t && exercises.length > 0 && (
+        <div className="px-4 pb-6">
+          <ShareTemplate templateId={t.id} friends={friends} />
+        </div>
+      )}
     </div>
   );
 }
