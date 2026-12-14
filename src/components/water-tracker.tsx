@@ -15,7 +15,7 @@ export function WaterTracker({ logs, goal, glasses }: { logs: { id: string; ml: 
     <section className="card p-4">
       <div className="flex items-baseline justify-between">
         <h2 className="flex items-center gap-1.5 text-[15px] font-bold"><Droplet size={16} className="text-swim" /> Water</h2>
-        <span className="tabular text-[13px] text-mute"><span className="font-bold text-ink">{(total / 1000).toFixed(2).replace(/0$/, "")} L</span> of {(goal / 1000).toFixed(1)} L</span>
+        <span className="tabular text-[13px] text-mute"><span className="font-bold text-ink">{Number((total / 1000).toFixed(2))} L</span> of {(goal / 1000).toFixed(1)} L</span>
       </div>
       <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-raised">
         <div className="h-full rounded-full bg-swim transition-all" style={{ width: `${pct}%` }} />
