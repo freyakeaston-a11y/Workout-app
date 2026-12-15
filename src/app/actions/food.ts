@@ -6,6 +6,10 @@ import { dayRange, maybePostDay, MAIN_MEALS } from "@/lib/macros";
 import type { Macros, MealSlot } from "@/lib/types";
 
 const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+/** Until 0007_fibre.sql is run the fibre columns don't exist: retry without them instead of failing. */
+const missingFibre = (e: { message: string } | null) => !!e && /fibre/.test(e.message);
+const noFibre = <T extends Record<string, unknown>>(o: T) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.includes("fibre"))) as T;
+
 const n = (v: unknown) => (v === null || v === undefined || v === "" || isNaN(Number(v)) ? null : Math.max(0, Math.round(Number(v))));
 
 function refresh() {
@@ -16,10 +20,13 @@ function refresh() {
 
 export async function saveTargets(t: { kcal: unknown; protein_g: unknown; carbs_g: unknown; fat_g: unknown; fibre_g?: unknown }) {
   const { supabase, user } = await requireUser();
-  const { error } = await supabase
-    .from("profiles")
-    .update({ target_kcal: n(t.kcal), target_protein_g: n(t.protein_g), target_carbs_g: n(t.carbs_g), target_fat_g: n(t.fat_g), target_fibre_g: n(t.fibre_g) })
-    .eq("id", user.id);
+  const patch = { target_kcal: n(t.kcal), target_protein_g: n(t.protein_g), target_carbs_g: n(t.carbs_g), target_fat_g: n(t.fat_g), target_fibre_g: n(t.fibre_g) };
+  let { error } = await supabase.from("profiles").update(patch).eq("id", user.id);
+  if (missingFibre(error)) {
+    ({ error } = await supabase.from("profiles").update(noFibre(patch)).eq("id", user.id));
+    refresh();
+    return error ? { error: error.message } : { ok: true, note: "Saved, except fibre: run 0007_fibre.sql in Supabase to turn on fibre targets." };
+  }
   refresh();
   return error ? { error: error.message } : { ok: true };
 }
@@ -27,7 +34,9 @@ export async function saveTargets(t: { kcal: unknown; protein_g: unknown; carbs_
 async function upsertDay(day: string, patch: Record<string, unknown>) {
   const { supabase, user } = await requireUser();
   const { data: cur } = await supabase.from("day_logs").select("*").eq("user_id", user.id).eq("day", day).maybeSingle();
-  const { error } = await supabase.from("day_logs").upsert({ skipped: [], ...(cur ?? {}), ...patch, user_id: user.id, day, updated_at: new Date().toISOString() });
+  const row = { skipped: [], ...(cur ?? {}), ...patch, user_id: user.id, day, updated_at: new Date().toISOString() };
+  let { error } = await supabase.from("day_logs").upsert(row);
+  if (missingFibre(error)) ({ error } = await supabase.from("day_logs").upsert(noFibre(row)));
   if (error) return { error: error.message };
   const { offset } = await viewerClock();
   await maybePostDay(supabase, user.id, day, offset);
@@ -60,7 +69,9 @@ export async function saveDayTotals(day: string, totals: Partial<Record<keyof Ma
 export async function saveSavedMeal(meal: { id?: string; name: string; kcal: unknown; protein_g: unknown; carbs_g: unknown; fat_g: unknown; fibre_g?: unknown }) {
   const { supabase, user } = await requireUser();
   const row = { user_id: user.id, name: meal.name.trim().slice(0, 80) || "Meal", kcal: n(meal.kcal) ?? 0, protein_g: n(meal.protein_g) ?? 0, carbs_g: n(meal.carbs_g) ?? 0, fat_g: n(meal.fat_g) ?? 0, fibre_g: n(meal.fibre_g) ?? 0 };
-  const { error } = meal.id ? await supabase.from("saved_meals").update(row).eq("id", meal.id).eq("user_id", user.id) : await supabase.from("saved_meals").insert(row);
+  const write = (r: Record<string, unknown>) => (meal.id ? supabase.from("saved_meals").update(r).eq("id", meal.id).eq("user_id", user.id) : supabase.from("saved_meals").insert(r));
+  let { error } = await write(row);
+  if (missingFibre(error)) ({ error } = await write(noFibre(row)));
   refresh();
   return error ? { error: error.message } : { ok: true };
 }
@@ -137,7 +148,9 @@ export async function shareMeal(activityId: string, friendIds: string[]): Promis
     if (!copy) continue;
     const { data: existing } = await admin.from("saved_meals").select("id").eq("user_id", fid).ilike("name", meal.title).limit(1);
     if (!existing?.length) {
-      await admin.from("saved_meals").insert({ user_id: fid, name: meal.title, kcal: Number(d.kcal) || 0, protein_g: Number(d.protein_g) || 0, carbs_g: Number(d.carbs_g) || 0, fat_g: Number(d.fat_g) || 0, fibre_g: Number(d.fibre_g) || 0 });
+      const row = { user_id: fid, name: meal.title, kcal: Number(d.kcal) || 0, protein_g: Number(d.protein_g) || 0, carbs_g: Number(d.carbs_g) || 0, fat_g: Number(d.fat_g) || 0, fibre_g: Number(d.fibre_g) || 0 };
+      const { error } = await admin.from("saved_meals").insert(row);
+      if (missingFibre(error)) await admin.from("saved_meals").insert(noFibre(row));
     }
     const { data: fp } = await admin.from("profiles").select("tz_offset").eq("id", fid).single();
     await maybePostDay(admin, fid, dayKeyOf(meal.performed_at, fp?.tz_offset ?? 0), fp?.tz_offset ?? 0).catch(() => null);

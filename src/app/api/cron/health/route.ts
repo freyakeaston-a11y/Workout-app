@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   const { data: people } = await createAdminClient()
     .from("profiles")
     .select("id, tz_offset")
-    .or("target_kcal.not.is.null,target_protein_g.not.is.null,target_carbs_g.not.is.null,target_fat_g.not.is.null,target_fibre_g.not.is.null");
+    .or("target_kcal.not.is.null,target_protein_g.not.is.null,target_carbs_g.not.is.null,target_fat_g.not.is.null");
   let weeks = 0;
   for (const p of people ?? []) if (await maybePostLastWeek(p.id, p.tz_offset ?? 0).catch(() => null)) weeks++;
   return NextResponse.json({ synced: Object.keys(results).length, weeks });

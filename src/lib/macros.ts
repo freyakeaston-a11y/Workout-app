@@ -99,7 +99,7 @@ export async function loadDay(client: SupabaseClient, userId: string, day: strin
   const [{ data: acts }, { data: log }, { data: prof }, { data: post }] = await Promise.all([
     client.from("activities").select("id, title, performed_at, is_private, data").eq("user_id", userId).eq("type", "meal").gte("performed_at", start.toISOString()).lt("performed_at", end.toISOString()).order("performed_at"),
     client.from("day_logs").select("*").eq("user_id", userId).eq("day", day).maybeSingle(),
-    client.from("profiles").select("target_kcal, target_protein_g, target_carbs_g, target_fat_g, target_fibre_g").eq("id", userId).single(),
+    client.from("profiles").select("*").eq("id", userId).single(),
     client.from("activities").select("id").eq("user_id", userId).eq("type", "macros").eq("data->>day", day).limit(1),
   ]);
   return buildDay(day, (acts ?? []).map(mealOf), log, targetsOf(prof), !!post?.length);
@@ -138,7 +138,7 @@ export async function loadDays(client: SupabaseClient, userId: string, firstDay:
   const [{ data: acts }, { data: logs }, { data: prof }, { data: posts }] = await Promise.all([
     client.from("activities").select("id, title, performed_at, is_private, data").eq("user_id", userId).eq("type", "meal").gte("performed_at", from.toISOString()).lt("performed_at", to.toISOString()),
     client.from("day_logs").select("*").eq("user_id", userId).gte("day", days[0]!).lte("day", days[n - 1]!),
-    client.from("profiles").select("target_kcal, target_protein_g, target_carbs_g, target_fat_g, target_fibre_g").eq("id", userId).single(),
+    client.from("profiles").select("*").eq("id", userId).single(),
     client.from("activities").select("data").eq("user_id", userId).eq("type", "macros").gte("performed_at", from.toISOString()).lt("performed_at", to.toISOString()),
   ]);
   const targets = targetsOf(prof);

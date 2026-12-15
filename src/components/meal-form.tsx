@@ -23,7 +23,8 @@ export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], frien
   const [when, setWhen] = useState(() => initialWhen ?? localNow());
   const [isPrivate, setPrivate] = useState(defaultPrivate);
   const [picked, setPicked] = useState<string | null>(null);
-  const [keep, setKeep] = useState(false);
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [savingMeal, startSaving] = useTransition();
   const [shareWith, setShareWith] = useState<string[]>([]);
   const photo = usePhoto();
   const [estimating, startEstimate] = useTransition();
@@ -44,7 +45,7 @@ export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], frien
     setTitle(s.name);
     setM({ kcal: String(s.kcal), protein_g: String(s.protein_g), carbs_g: String(s.carbs_g), fat_g: String(s.fat_g), fibre_g: String(s.fibre_g ?? 0) });
     setEstimated(false);
-    setKeep(false);
+    setSavedMsg(null);
   };
 
   const estimate = () =>
@@ -91,7 +92,6 @@ export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], frien
             });
             if ("error" in r) return setError(r.error);
             if (shareWith.length) await shareMeal(r.id, shareWith);
-            if (keep && !picked) await saveSavedMeal({ name: title || slot, kcal: m.kcal, protein_g: m.protein_g, carbs_g: m.carbs_g, fat_g: m.fat_g, fibre_g: m.fibre_g });
             router.push(returnTo ?? `/activity/${r.id}`);
           } catch (err) {
             setError((err as Error).message);
@@ -166,17 +166,32 @@ export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], frien
           ))}
         </div>
         {estimated && estimateNote && <p className="text-[12px] text-mute">AI estimate: {estimateNote}. You can edit the numbers.</p>}
+        {!picked && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={savingMeal || !!savedMsg?.startsWith("Saved") || !title.trim()}
+              onClick={() =>
+                startSaving(async () => {
+                  const r = await saveSavedMeal({ name: title, kcal: m.kcal, protein_g: m.protein_g, carbs_g: m.carbs_g, fat_g: m.fat_g, fibre_g: m.fibre_g });
+                  setSavedMsg("error" in r && r.error ? r.error : "Saved to your meals");
+                })
+              }
+              className="flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-[12px] font-semibold text-mute disabled:opacity-50"
+            >
+              {savedMsg?.startsWith("Saved") ? <Check size={14} className="text-accent" /> : <BookmarkPlus size={14} />}
+              {savingMeal ? "Saving…" : savedMsg?.startsWith("Saved") ? "Saved to your meals" : "Save to my meals"}
+            </button>
+            {!title.trim() && <span className="text-[11px] text-mute">Name it first</span>}
+            {savedMsg && !savedMsg.startsWith("Saved") && <span className="text-[11px] text-danger">{savedMsg}</span>}
+          </div>
+        )}
         <label className="block text-[12px] text-mute">
           When
           <input type="datetime-local" className="field mt-1" value={when} onChange={(e) => setWhen(e.target.value)} />
         </label>
       </div>
 
-      {!picked && (
-        <button type="button" onClick={() => setKeep(!keep)} aria-pressed={keep} className={`flex h-11 w-full items-center gap-2 rounded-lg border px-3 text-[14px] font-semibold ${keep ? "border-accent text-ink" : "border-line text-mute"}`}>
-          <BookmarkPlus size={16} /> {keep ? "Will be saved to your meals" : "Save as a meal for next time"}
-        </button>
-      )}
       {friends.length > 0 && (
         <div className="space-y-2">
           <div className="text-[13px] font-semibold text-mute">Ate this with someone? Add it to their day too</div>

@@ -22,7 +22,7 @@ export function TargetsForm({ targets }: { targets: Targets }) {
         e.preventDefault();
         start(async () => {
           const r = await saveTargets({ kcal: f.kcal, protein_g: f.protein_g, carbs_g: f.carbs_g, fat_g: f.fat_g, fibre_g: f.fibre_g });
-          setMsg("error" in r ? r.error ?? null : "Saved.");
+          setMsg("error" in r ? r.error ?? null : "note" in r && r.note ? r.note : "Saved.");
         });
       }}
     >
