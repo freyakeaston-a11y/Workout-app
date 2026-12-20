@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  /* Linen: warm beige, soft pastels, warm ink, square corners. */
+  /* Linen: warm beige, soft pastels, warm ink, gently rounded corners. */
   --color-bg: #f4eee5;
   --color-card: #fbf8f3;
   --color-raised: #ede5d9;
@@ -15,13 +15,13 @@
   --color-swim: #86b8ae;
   --color-meal: #c9a24c;
   --color-danger: #c4675d;
-  --radius-xs: 0px;
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
-  --radius-xl: 0px;
-  --radius-2xl: 0px;
-  --radius-3xl: 0px;
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 5px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+  --radius-3xl: 10px;
   --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-serif), ui-serif, Georgia, serif;
 }
@@ -59,7 +59,7 @@ select {
   width: 100%;
   background: var(--color-raised);
   border: 1px solid var(--color-line);
-  border-radius: 0;
+  border-radius: 6px;
   padding: 12px 14px;
   color: var(--color-ink);
   outline: none;
@@ -80,7 +80,7 @@ select {
   gap: 8px;
   min-height: 48px;
   padding: 0 20px;
-  border-radius: 0;
+  border-radius: 6px;
   font-weight: 600;
   letter-spacing: -0.01em;
   transition: transform 0.08s, opacity 0.15s;
@@ -107,7 +107,7 @@ select {
   gap: 6px;
   min-height: 36px;
   padding: 0 12px;
-  border-radius: 0;
+  border-radius: 6px;
   border: 1px solid var(--color-line);
   background: var(--color-card);
   color: var(--color-mute);
@@ -123,7 +123,7 @@ select {
 .card {
   background: var(--color-card);
   border: 1px solid var(--color-line);
-  border-radius: 0;
+  border-radius: 8px;
 }
 
 .safe-bottom {
@@ -165,5 +165,16 @@ select {
   }
   to {
     transform: none;
+  }
+}
+
+/* Soft corners on every button and link box by default (utilities like rounded-full still win). */
+@layer base {
+  button,
+  a,
+  select,
+  textarea,
+  input {
+    border-radius: 6px;
   }
 }
