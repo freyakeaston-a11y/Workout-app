@@ -15,6 +15,11 @@ export async function plannerJobs(userId: string, offset: number) {
   const today = dayKeyOf(new Date(), offset);
   const hour = new Date(Date.now() - offset * 60000).getUTCHours();
 
+  if (featureOn(p.features, "calendar")) {
+    const { syncIfStale } = await import("@/lib/calendar");
+    await syncIfStale(userId, offset, 60).catch(() => null);
+  }
+
   if (featureOn(p.features, "reminders")) {
     const { data: rs } = await admin.from("life_reminders").select("*").eq("user_id", userId).is("last_notified", null);
     for (const r of rs ?? []) {

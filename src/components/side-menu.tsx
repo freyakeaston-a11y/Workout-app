@@ -2,10 +2,11 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Bell, BookOpen, CalendarClock, Flag, Home, List, Menu, Settings, Target, X } from "lucide-react";
+import { BarChart3, Bell, BookOpen, CalendarClock, CalendarDays, Flag, Home, List, Menu, Settings, Target, X } from "lucide-react";
 
 const LINKS = [
   { href: "/me", label: "Me", icon: Home },
+  { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/stats", label: "Stats", icon: BarChart3 },
   { href: "/goals", label: "Goals", icon: Flag },
   { href: "/reminders", label: "Life reminders", icon: CalendarClock },

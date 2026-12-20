@@ -21,6 +21,9 @@ import { WaterTracker } from "@/components/water-tracker";
 import { FunPicker } from "@/components/fun-picker";
 import { IssueLogger } from "@/components/issue-logger";
 import { TYPE_STYLE } from "@/components/activity-card";
+import { SlotRow } from "@/components/calendar-bits";
+import { loadPlanner } from "@/lib/calendar";
+import { eventDays, kindColor, localTime } from "@/lib/calendar-core";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +72,14 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
       : Promise.resolve({ data: [] as { id: string; title: string; status: string }[] }),
     mine && featureOn(features, "reminders") ? supabase.from("life_reminders").select("*").eq("user_id", user.id).order("next_due") : Promise.resolve({ data: [] as Record<string, unknown>[] }),
   ]);
+  const calendarOn = mine && featureOn(features, "calendar");
+  const planner = calendarOn
+    ? await loadPlanner(supabase, user.id, offset, (await supabase.from("calendar_config").select("settings").eq("user_id", user.id).maybeSingle()).data?.settings).catch(() => null)
+    : null;
+  const todayEvents = (planner?.events ?? []).filter((e) => eventDays(e, offset).includes(todayKey));
+  const todaySlots = (planner?.slots ?? []).filter((s) => s.day === todayKey);
+  const nextSlot = todaySlots.length ? null : (planner?.slots ?? []).find((s) => s.day > todayKey) ?? null;
+  const socialDays = new Set((planner?.events ?? []).filter((e) => e.kind === "social" || e.kind === "travel").flatMap((e) => eventDays(e, offset)));
   const due = (reminders ?? []).filter((r) => addDays(String(r.next_due), -Number(r.lead_days)) <= todayKey);
   const warns = mine && featureOn(features, "warnings") ? warnings(weekDays.length ? weekDays : [today], (weekDays.length ? weekDays : [today]).length - 1, (me?.warnings_off as string[]) ?? []) : [];
   const avatar = p?.avatar_path ? ((await signPhotos([p.avatar_path])).get(p.avatar_path) ?? null) : null;
@@ -157,6 +168,26 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
             <Link href="/schedule" className="text-[13px] font-semibold text-accent">Week</Link>
           </div>
           <ul className="space-y-2">
+            {todayEvents.map((e, i) => (
+              <li key={`e${i}`} className="flex items-center gap-3 text-[14px]">
+                <span className="mx-[4px] h-2 w-2 shrink-0 rounded-full" style={{ background: kindColor(e.kind) }} />
+                <span className="flex-1 truncate font-semibold">{e.title || "Busy"}</span>
+                <span className="tabular text-[12px] text-mute">{e.all_day ? "all day" : `${localTime(e.start_at, offset)}–${localTime(e.end_at, offset)}`}</span>
+              </li>
+            ))}
+            {todaySlots.map((sl) => (
+              <li key={sl.start}><SlotRow start={sl.start} label="Time to self" time={`${localTime(sl.start, offset)}–${localTime(sl.end, offset)}`} urgent={sl.urgent} kept={sl.kept} why={sl.why} compact /></li>
+            ))}
+            {nextSlot && (
+              <li>
+                <Link href="/calendar" className="flex items-center gap-3 text-[13px] text-mute">
+                  <span className={`mx-[4px] h-2 w-2 shrink-0 rounded-full ${nextSlot.urgent ? "bg-[#f59e0b]" : "bg-accent"}`} />
+                  <span className="flex-1">Next time to self: {new Date(nextSlot.day + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })} {localTime(nextSlot.start, offset)}{nextSlot.urgent ? " (urgent)" : ""}</span>
+                  <ChevronRight size={15} />
+                </Link>
+              </li>
+            )}
+            {(todayEvents.length > 0 || todaySlots.length > 0 || nextSlot) && <li className="border-t border-line pt-2" />}
             {(done ?? []).map((a) => {
               const st = TYPE_STYLE[a.type as keyof typeof TYPE_STYLE];
               const Icon = st.icon;
@@ -230,12 +261,15 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
                 <div key={day} className={`rounded-lg py-1.5 ${isToday ? "bg-accent/15" : "bg-raised/60"}`}>
                   <div className={`text-[11px] font-semibold ${isToday ? "text-accent" : "text-mute"}`}>{"MTWTFSS"[i]}</div>
                   <div className="tabular text-[13px] font-bold">{d && !d.paused ? (d.scores.activity ?? "–") : day > todayKey ? "" : "–"}</div>
-                  <div className="mx-auto mt-0.5 h-1.5 w-1.5 rounded-full" style={{ background: d?.macros.hit ? "var(--color-meal)" : "transparent" }} />
+                  <div className="mt-0.5 flex justify-center gap-0.5">
+                    <span className="h-1.5 w-1.5 rounded-full" style={{ background: d?.macros.hit ? "var(--color-meal)" : "transparent" }} />
+                    {socialDays.has(day) && <span className="h-1.5 w-1.5 rounded-full" style={{ background: kindColor("social") }} />}
+                  </div>
                 </div>
               );
             })}
           </div>
-          <p className="text-[11px] text-mute">Activity score each day; a gold dot means macros on target.</p>
+          <p className="text-[11px] text-mute">Activity score each day; a gold dot means macros on target{calendarOn ? ", pink means plans" : ""}.</p>
           {mine && <WeekModePicker weekStart={monday} current={modeRow ? { mode: String(modeRow.mode), reasons: (modeRow.reasons as string[]) ?? [], pause_tracking: !!modeRow.pause_tracking, cycle_day: (modeRow.cycle_day as number | null) ?? null } : null} />}
         </section>
 
@@ -254,7 +288,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         {mine && !FEATURES.some((f) => featureOn(features, f.key)) && (
           <Link href="/me/settings#features" className="card flex items-center gap-3 p-4">
             <Sparkles size={18} className="text-accent" />
-            <span className="flex-1 text-[14px]"><span className="font-semibold">More, if you want it:</span> daily check-ins, stats, goals and life reminders. All optional.</span>
+            <span className="flex-1 text-[14px]"><span className="font-semibold">More, if you want it:</span> daily check-ins, stats, goals, life reminders and calendar. All optional.</span>
             <ChevronRight size={18} className="text-mute" />
           </Link>
         )}

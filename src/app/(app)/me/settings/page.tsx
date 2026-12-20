@@ -28,6 +28,12 @@ export default async function SettingsPage() {
         <section id="features" className="scroll-mt-20 space-y-2.5">
           <h2 className="font-display text-[18px] font-bold">Optional features</h2>
           <FeaturesForm features={(p?.features as Record<string, boolean> | null) ?? {}} warningsOff={(p?.warnings_off as string[] | null) ?? []} />
+          {featureOn(p?.features, "calendar") && (
+            <Link href="/calendar/settings" className="card flex items-center gap-3 p-4">
+              <span className="flex-1 text-[15px] font-semibold">Calendar links and time to self</span>
+              <ChevronRight size={18} className="text-mute" />
+            </Link>
+          )}
           {featureOn(p?.features, "checkin") && <OptionsForm inputs={(p?.input_options as string[] | null) ?? []} outputs={(p?.output_options as string[] | null) ?? []} />}
         </section>
 

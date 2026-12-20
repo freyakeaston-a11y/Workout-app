@@ -5,6 +5,7 @@ export const FEATURES = [
   { key: "warnings", label: "Warnings", hint: "Macros off for the week, too much load on low readiness, short sleep." },
   { key: "goals", label: "Goals", hint: "Year, quarter and month goals, with this month's at the top of Me." },
   { key: "reminders", label: "Life reminders", hint: "Dentist, taxes, pedicure: things that repeat and are easy to forget." },
+  { key: "calendar", label: "Calendar and time to self", hint: "Reads your Apple Calendar and suggests time to yourself, based on how busy you are and how you feel." },
 ] as const;
 export type FeatureKey = (typeof FEATURES)[number]["key"];
 
