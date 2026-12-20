@@ -115,3 +115,43 @@ export function FeelingsCard({ day, values, title = "How you feel" }: { day: str
     </section>
   );
 }
+
+/**
+ * Inputs and How you feel as two small widgets side by side. Tap one to open it in full below; tap again to fold it.
+ */
+export function InputWidgets({ day, steps, stepsFrom, inputs, feelings }: { day: string; steps: number | null; stepsFrom: "device" | "manual" | null; inputs: Record<string, boolean | number>; feelings: Record<string, number> }) {
+  const [open, setOpen] = useState<"in" | "feel" | null>(null);
+  const logged = DAILY_INPUTS.filter((k) => inputs[k.key] != null).length + (steps != null ? 1 : 0);
+  const total = DAILY_INPUTS.length + 1;
+  const rated = FEELINGS.filter((f) => feelings[f.key] != null);
+  const top = [...rated].sort((a, b) => feelings[b.key]! - feelings[a.key]!).slice(0, 3);
+  const tile = (key: "in" | "feel", title: string, big: string, sub: string, extra: React.ReactNode) => (
+    <button onClick={() => setOpen(open === key ? null : key)} aria-expanded={open === key} className={`card flex h-[118px] flex-col p-3 text-left ${open === key ? "border-accent" : ""}`}>
+      <div className="flex w-full items-center justify-between">
+        <span className="text-[13px] font-bold">{title}</span>
+        <ChevronDown size={15} className={`text-mute transition ${open === key ? "rotate-180" : ""}`} />
+      </div>
+      <div className="font-display tabular mt-1 text-[28px] leading-none font-semibold">{big}</div>
+      <div className="text-[11px] text-mute">{sub}</div>
+      <div className="mt-auto flex w-full gap-1 overflow-hidden">{extra}</div>
+    </button>
+  );
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-3">
+        {tile("in", "Inputs", `${logged}/${total}`, "logged today", (
+          <>
+            {steps != null && <span className="shrink-0 bg-raised px-1.5 py-0.5 text-[10px] font-semibold">{steps.toLocaleString()} steps</span>}
+            {inputs.loved_one === true && <span className="shrink-0 bg-raised px-1.5 py-0.5 text-[10px] font-semibold">💬</span>}
+            {typeof inputs.silence_min === "number" && <span className="shrink-0 bg-raised px-1.5 py-0.5 text-[10px] font-semibold">🤫 {inputs.silence_min}m</span>}
+          </>
+        ))}
+        {tile("feel", "How you feel", rated.length ? `${rated.length}/${FEELINGS.length}` : "–", rated.length ? "rated today" : "tap to rate", (
+          <>{top.map((f) => <span key={f.key} className="shrink-0 bg-raised px-1.5 py-0.5 text-[10px] font-semibold">{f.emoji} {feelings[f.key]}</span>)}</>
+        ))}
+      </div>
+      {open === "in" && <DailyInputs day={day} steps={steps} stepsFrom={stepsFrom} values={inputs} />}
+      {open === "feel" && <FeelingsCard day={day} values={feelings} />}
+    </div>
+  );
+}
