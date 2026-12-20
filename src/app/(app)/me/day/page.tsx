@@ -8,6 +8,7 @@ import { featureOn } from "@/lib/features";
 import { PageHeader } from "@/components/page-header";
 import { ScoreRow } from "@/components/score-row";
 import { WaterTracker } from "@/components/water-tracker";
+import { DailyInputs, FeelingsCard } from "@/components/daily-inputs";
 import { CheckinCard } from "@/components/checkin-card";
 import { FunPicker } from "@/components/fun-picker";
 import { IssueLogger } from "@/components/issue-logger";
@@ -43,6 +44,8 @@ export default async function DayPage({ searchParams }: { searchParams: Promise<
         </div>
         {s && <ScoreRow label="Scores" s={s} />}
         <WaterTracker key={day} logs={water ?? []} goal={Number(p?.water_goal_ml) || 2000} glasses={(p?.glass_sizes as number[] | null) ?? [250, 500]} at={at} />
+        {s && <DailyInputs key={`d${day}`} day={day} steps={s.detail.steps} stepsFrom={s.detail.steps_from} values={s.detail.inputs} />}
+        {s && <FeelingsCard key={`fe${day}`} day={day} values={s.detail.feelings} title="How you felt" />}
         {checkinOn ? (
           <CheckinCard
             key={`c${day}`}

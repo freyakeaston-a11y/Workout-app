@@ -15,6 +15,7 @@ import { loadScores } from "@/lib/scores";
 import { viewerClock } from "@/lib/time";
 import { Avatar } from "@/components/avatar";
 import { WaterTracker } from "@/components/water-tracker";
+import { DailyInputs, FeelingsCard } from "@/components/daily-inputs";
 import { FunPicker } from "@/components/fun-picker";
 import { IssueLogger } from "@/components/issue-logger";
 import { DayPlanBox, TodayScoresBox, type PlanLine } from "@/components/me-boxes";
@@ -193,6 +194,8 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
               <CheckinCard day={yesterday} title="Fill in yesterday" hint="You missed yesterday's check-in. Quick, while you remember." initial={{ fun: yest.detail.fun, energy: yest.checkin?.energy ?? null, anxiety: yest.checkin?.anxiety ?? null, inputs: yest.checkin?.inputs ?? [], outputs: yest.checkin?.outputs ?? [], done: false }} inputOptions={inputOptions} outputOptions={outputOptions} />
             )}
             <WaterTracker logs={water ?? []} goal={Number(p?.water_goal_ml) || 2000} glasses={((p?.glass_sizes as number[] | null) ?? [250, 500])} />
+            <DailyInputs key={todayKey} day={todayKey} steps={today.detail.steps} stepsFrom={today.detail.steps_from} values={today.detail.inputs} />
+            <FeelingsCard key={`f${todayKey}`} day={todayKey} values={today.detail.feelings} />
             {checkinOn ? (
               <CheckinCard day={todayKey} title={hour >= 17 ? "How was today?" : "How are you feeling?"} initial={{ fun: today.detail.fun, energy: today.checkin?.energy ?? null, anxiety: today.checkin?.anxiety ?? null, inputs: today.checkin?.inputs ?? [], outputs: today.checkin?.outputs ?? [], done: !!today.checkin?.done }} inputOptions={inputOptions} outputOptions={outputOptions} startOpen={hour >= 17} />
             ) : hour < 12 && yest.detail.fun == null && !yest.paused ? (

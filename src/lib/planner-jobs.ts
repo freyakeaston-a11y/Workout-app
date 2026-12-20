@@ -40,7 +40,7 @@ export async function plannerJobs(userId: string, offset: number) {
     }
   }
 
-  if (featureOn(p.features, "stats") && featureOn(p.features, "checkin")) {
+  if (featureOn(p.features, "stats")) {
     const { loadScores } = await import("@/lib/scores");
     const { findInsights } = await import("@/lib/insights");
     const days = await loadScores(admin, userId, addDays(today, -119), 120, offset);

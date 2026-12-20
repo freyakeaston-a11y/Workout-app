@@ -5,6 +5,7 @@ import { viewerClock } from "@/lib/time";
 import { addDays } from "@/lib/macros";
 import { loadScores } from "@/lib/scores";
 import { featureOn } from "@/lib/features";
+import { DAILY_INPUTS, FEELINGS } from "@/lib/daily";
 import { findInsights, wellbeingOf } from "@/lib/insights";
 import { SideMenu } from "@/components/side-menu";
 import { FeatureOff } from "@/components/feature-off";
@@ -37,14 +38,14 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
   const insights = findInsights(longDays, inputs, outputs);
   const wb = days.map((d) => wellbeingOf(d, inputs));
   const wbVals = wb.filter((v): v is number => v != null);
-  const checkins = days.filter((d) => d.checkin?.done);
+  const checkins = days.filter((d) => d.checkin?.done || Object.keys(d.detail.feelings).length > 0);
   const count = (pick: (d: (typeof days)[0]) => string[]) => {
     const m = new Map<string, number>();
     for (const d of checkins) for (const x of pick(d)) m.set(x, (m.get(x) ?? 0) + 1);
     return [...m].sort((a, b) => b[1] - a[1]);
   };
-  const topIn = count((d) => d.checkin?.inputs ?? []);
-  const topOut = count((d) => d.checkin?.outputs ?? []);
+  const topIn = count((d) => [...(d.checkin?.inputs ?? []), ...DAILY_INPUTS.filter((k) => k.habit(d.detail.inputs[k.key]) === true).map((k) => k.habitLabel)]);
+  const topOut = count((d) => [...(d.checkin?.outputs ?? []), ...FEELINGS.filter((f) => (d.detail.feelings[f.key] ?? 0) >= 4).map((f) => f.high)]);
   const avg = (xs: (number | null | undefined)[]) => { const v = xs.filter((x): x is number => x != null); return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : "–"; };
 
   return (
@@ -57,9 +58,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
         </div>
       </header>
       <div className="space-y-4 px-4 pb-8">
-        {(!featureOn(p?.features, "checkin") || !featureOn(p?.features, "stats")) && (
-          <FeatureOff feature={!featureOn(p?.features, "checkin") ? "checkin" : "stats"} text={!featureOn(p?.features, "checkin") ? "Insights come from the daily check-in. Turn it on to start collecting." : "Turn on Stats to get a notification when a new insight appears."} />
-        )}
+        {!featureOn(p?.features, "stats") && <FeatureOff feature="stats" text="Turn on Stats to get a notification when a new insight appears." />}
 
         <section className="card p-4">
           <div className="flex items-end justify-between">
@@ -74,14 +73,14 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
 
         <section className="grid grid-cols-3 gap-2">
           {[
-            ["Energy", avg(checkins.map((d) => d.checkin?.energy)), "of 5"],
-            ["Anxiety", avg(checkins.map((d) => d.checkin?.anxiety)), "of 5"],
-            ["Fun", avg(checkins.map((d) => d.detail.fun)), "of 5"],
-          ].map(([l, v, u]) => (
+            ...FEELINGS.map((f) => [f.label, avg(days.map((d) => d.detail.feelings[f.key])), days.filter((d) => d.detail.feelings[f.key] != null).length] as const),
+            ["Energy", avg(days.map((d) => d.checkin?.energy)), days.filter((d) => d.checkin?.energy != null).length] as const,
+            ["Fun", avg(days.map((d) => d.detail.fun)), days.filter((d) => d.detail.fun != null).length] as const,
+          ].filter(([, v]) => v !== "–").map(([l, v, c]) => (
             <div key={l} className="card p-3">
-              <div className="text-[11px] text-mute">{l}</div>
+              <div className="truncate text-[11px] text-mute">{l}</div>
               <div className="font-display tabular text-[24px] font-bold">{v}</div>
-              <div className="text-[11px] text-mute">{u}, {checkins.length} check-ins</div>
+              <div className="text-[11px] text-mute">of 5, {c} days</div>
             </div>
           ))}
         </section>
@@ -90,16 +89,16 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
           <h2 className="font-display text-[18px] font-bold">What drives how you feel</h2>
           {insights.length === 0 ? (
             <p className="card p-4 text-[14px] text-mute">
-              {checkins.length < 8 ? `Insights start after a couple of weeks of check-ins (${checkins.length} so far). Each habit needs at least 4 days with it and 4 without.` : "No strong patterns yet. Keep checking in: patterns show up as more days come in."}
+              {checkins.length < 8 ? `Insights start after a couple of weeks of rating how you feel (${checkins.length} days so far). Each habit needs at least 4 days with it and 4 without.` : "No strong patterns yet. Keep checking in: patterns show up as more days come in."}
             </p>
           ) : (
             <ul className="space-y-2">
               {insights.slice(0, 12).map((x) => (
                 <li key={x.key} className="card flex gap-3 p-3.5">
-                  <Lightbulb size={17} className={`mt-0.5 shrink-0 ${x.withRate > x.withoutRate === ["Calm", "Happy", "Focused", "A fun day"].includes(x.output) ? "text-accent" : "text-meal"}`} />
+                  <Lightbulb size={17} className={`mt-0.5 shrink-0 ${x.withRate > x.withoutRate === ["Calm", "Happy", "Focused", "Motivated", "Body feels good", "A fun day"].includes(x.output) ? "text-accent" : "text-meal"}`} />
                   <div className="text-[14px]">
                     {x.text}
-                    <div className="mt-0.5 text-[11px] text-mute">From {x.n} check-in days. A pattern, not proof of cause.</div>
+                    <div className="mt-0.5 text-[11px] text-mute">From {x.n} days. A pattern, not proof of cause.</div>
                   </div>
                 </li>
               ))}

@@ -1,3 +1,4 @@
+import { cleanFeelings, cleanInputs } from "@/lib/daily";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, dayKeyOf, dayRange, hasTargets, loadDays, type DayView } from "@/lib/macros";
@@ -28,7 +29,7 @@ export type DayScores = {
   mode: string | null;
   checkin: { energy: number | null; anxiety: number | null; inputs: string[]; outputs: string[]; done: boolean } | null;
   scores: Record<ScoreKey, number | null>;
-  detail: { load: number; steps: number | null; water_ml: number; water_goal: number; sleep_minutes: number | null; sleep_score: number | null; readiness: number | null; fun: number | null; sessions: number };
+  detail: { load: number; steps: number | null; steps_from: "device" | "manual" | null; inputs: Record<string, boolean | number>; feelings: Record<string, number>; water_ml: number; water_goal: number; sleep_minutes: number | null; sleep_score: number | null; readiness: number | null; fun: number | null; sessions: number };
   macros: DayView;
 };
 
@@ -95,11 +96,12 @@ export async function loadScores(client: SupabaseClient, userId: string, firstDa
       mine.reduce((n, a) => n + loadOfActivity({ type: a.type, data: a.data as Record<string, unknown>, sets: (a.workout_sets as unknown as { count: number }[])?.[0]?.count ?? 0 }), 0) +
       extra.reduce((n, d) => n + (d.ended_at ? (new Date(d.ended_at).getTime() - new Date(d.started_at).getTime()) / 60000 : 0) * (hrEffort(d.avg_hr) ?? 0.8), 0);
     const h = (health ?? []).find((x) => x.day === day);
-    const steps = h?.steps ?? null;
+    const log = (logs ?? []).find((l) => l.day === day);
+    const steps = h?.steps ?? (log?.steps as number | null | undefined) ?? null;
+    const stepsFrom = h?.steps != null ? "device" : log?.steps != null ? "manual" : null;
     const e = Math.min(1.5, load / LOAD_GOAL);
     const activity = Math.round(Math.min(100, 100 * (steps != null ? 0.55 * e + 0.45 * Math.min(1.5, steps / STEP_GOAL) : e)));
     const ml = (water ?? []).filter((w) => dayKeyOf(w.at, offset) === day).reduce((n, w) => n + w.ml, 0);
-    const log = (logs ?? []).find((l) => l.day === day);
     const fun = log?.fun ?? null;
     const mode = (modes ?? []).find((m) => m.week_start <= day && day <= addDays(m.week_start, 6));
     const paused = !!log?.paused || !!(mode?.mode === "under" && mode.pause_tracking);
@@ -115,7 +117,7 @@ export async function loadScores(client: SupabaseClient, userId: string, firstDa
       checkin: log ? { energy: log.energy ?? null, anxiety: log.anxiety ?? null, inputs: (log.inputs as string[] | null) ?? [], outputs: (log.outputs as string[] | null) ?? [], done: !!log.checked_in_at } : null,
       issue_note: log?.issue_note ?? null,
       scores,
-      detail: { load: Math.round(load), steps, water_ml: ml, water_goal: waterGoal, sleep_minutes: h?.sleep_minutes ?? null, sleep_score: h?.sleep_score ?? null, readiness: h?.readiness_score ?? null, fun, sessions: mine.length + extra.length },
+      detail: { load: Math.round(load), steps, steps_from: stepsFrom, inputs: cleanInputs(log?.daily_in), feelings: cleanFeelings(log?.feelings), water_ml: ml, water_goal: waterGoal, sleep_minutes: h?.sleep_minutes ?? null, sleep_score: h?.sleep_score ?? null, readiness: h?.readiness_score ?? null, fun, sessions: mine.length + extra.length },
       macros: macros[i]!,
     };
   });
