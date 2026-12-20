@@ -262,7 +262,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
           )}
         </section>
 
-        <ScoreRow label="Yesterday" s={yest} />
+        <ScoreRow label="Yesterday" s={yest} editHref={mine ? `/me/day?d=${yesterday}` : undefined} />
         <ScoreRow label="Today" s={today} />
 
         <section className="card space-y-3 p-4">

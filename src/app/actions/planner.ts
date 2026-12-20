@@ -10,6 +10,7 @@ const clean = (xs: string[], max = 30) => [...new Set(xs.map((x) => x.trim().sli
 function refresh() {
   revalidatePath("/me");
   revalidatePath("/stats");
+  revalidatePath("/me/day");
   revalidatePath("/goals");
   revalidatePath("/reminders");
   revalidatePath("/me/settings");

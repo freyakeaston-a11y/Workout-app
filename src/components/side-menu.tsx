@@ -3,10 +3,11 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ShoppingCart, Utensils, BarChart3, Bell, BookOpen, CalendarClock, CalendarDays, Flag, Home, List, Menu, Settings, Target, X } from "lucide-react";
+import { History, ShoppingCart, Utensils, BarChart3, Bell, BookOpen, CalendarClock, CalendarDays, Flag, Home, List, Menu, Settings, Target, X } from "lucide-react";
 
 const LINKS = [
   { href: "/me", label: "Me", icon: Home },
+  { href: "/me/day", label: "Past days", icon: History },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/meals", label: "Meals", icon: Utensils },
   { href: "/shopping", label: "Shopping list", icon: ShoppingCart },

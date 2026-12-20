@@ -15,11 +15,14 @@ function Ring({ value, color }: { value: number | null; color: string }) {
   );
 }
 
-export function ScoreRow({ label, s }: { label: string; s: DayScores }) {
+export function ScoreRow({ label, s, editHref }: { label: string; s: DayScores; editHref?: string }) {
   return (
     <section className={`card p-3.5 ${label === "Yesterday" ? "opacity-90" : ""}`}>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-[13px] font-bold tracking-wide text-mute uppercase">{label}</h2>
+        <h2 className="text-[13px] font-bold tracking-wide text-mute uppercase">
+          {label}
+          {editHref && <Link href={editHref} className="ml-2 text-[12px] font-semibold tracking-normal text-accent normal-case">Edit</Link>}
+        </h2>
         {s.issues.length > 0 && (
           <span className="truncate text-[12px] text-mute">{s.issues.map((i) => `${issueOf(i).emoji} ${issueOf(i).label}`).join(" · ")}</span>
         )}

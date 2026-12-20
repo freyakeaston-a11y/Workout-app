@@ -3,7 +3,7 @@ import { useOptimistic, useTransition } from "react";
 import { Droplet, Undo2 } from "lucide-react";
 import { addWater, removeWater } from "@/app/actions/day";
 
-export function WaterTracker({ logs, goal, glasses }: { logs: { id: string; ml: number }[]; goal: number; glasses: number[] }) {
+export function WaterTracker({ logs, goal, glasses, at }: { logs: { id: string; ml: number }[]; goal: number; glasses: number[]; at?: string }) {
   const [, start] = useTransition();
   const [items, update] = useOptimistic(logs, (cur, change: { add?: number; remove?: string }) =>
     change.add ? [...cur, { id: `tmp-${cur.length}`, ml: change.add }] : cur.filter((x) => x.id !== change.remove),
@@ -22,7 +22,7 @@ export function WaterTracker({ logs, goal, glasses }: { logs: { id: string; ml: 
       </div>
       <div className="mt-3 flex gap-2">
         {glasses.map((g) => (
-          <button key={g} onClick={() => start(async () => { update({ add: g }); await addWater(g); })} className="chip flex-1 justify-center active:scale-95">
+          <button key={g} onClick={() => start(async () => { update({ add: g }); await addWater(g, at); })} className="chip flex-1 justify-center active:scale-95">
             + {g >= 1000 ? `${g / 1000} L` : `${g} ml`}
           </button>
         ))}

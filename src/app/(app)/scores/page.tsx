@@ -52,16 +52,17 @@ export default async function ScoresPage({ searchParams }: { searchParams: Promi
             {days.map((d) => {
               const v = d.scores[k];
               return (
-                <div key={d.day} className="flex h-full flex-1 flex-col justify-end" title={`${d.day}: ${v ?? "–"}`}>
+                <Link key={d.day} href={`/me/day?d=${d.day}`} className="flex h-full flex-1 flex-col justify-end" title={`${d.day}: ${v ?? "–"}`}>
                   {d.paused ? (
                     <div className="h-1 rounded-sm bg-mute/40" />
                   ) : (
                     <div className="rounded-sm" style={{ height: `${Math.max(2, v ?? 0)}%`, background: v == null ? "var(--color-line)" : color, opacity: d.day === todayKey ? 1 : 0.8 }} />
                   )}
-                </div>
+                </Link>
               );
             })}
           </div>
+          <p className="mt-1 text-[11px] text-mute">Tap a day to change it.</p>
           <div className="mt-1 flex justify-between text-[11px] text-mute">
             <span>{fmtDay(days[0]!.day)}</span>
             <span>Today</span>
