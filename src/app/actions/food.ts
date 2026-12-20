@@ -66,11 +66,17 @@ export async function saveDayTotals(day: string, totals: Partial<Record<keyof Ma
   });
 }
 
-export async function saveSavedMeal(meal: { id?: string; name: string; kcal: unknown; protein_g: unknown; carbs_g: unknown; fat_g: unknown; fibre_g?: unknown }) {
+export async function saveSavedMeal(meal: { id?: string; name: string; kcal: unknown; protein_g: unknown; carbs_g: unknown; fat_g: unknown; fibre_g?: unknown; ingredients?: string[] }) {
   const { supabase, user } = await requireUser();
-  const row = { user_id: user.id, name: meal.name.trim().slice(0, 80) || "Meal", kcal: n(meal.kcal) ?? 0, protein_g: n(meal.protein_g) ?? 0, carbs_g: n(meal.carbs_g) ?? 0, fat_g: n(meal.fat_g) ?? 0, fibre_g: n(meal.fibre_g) ?? 0 };
+  const row: Record<string, unknown> = { user_id: user.id, name: meal.name.trim().slice(0, 80) || "Meal", kcal: n(meal.kcal) ?? 0, protein_g: n(meal.protein_g) ?? 0, carbs_g: n(meal.carbs_g) ?? 0, fat_g: n(meal.fat_g) ?? 0, fibre_g: n(meal.fibre_g) ?? 0 };
+  if (meal.ingredients) row.ingredients = [...new Set(meal.ingredients.map((x) => x.trim().slice(0, 120)).filter(Boolean))].slice(0, 40);
   const write = (r: Record<string, unknown>) => (meal.id ? supabase.from("saved_meals").update(r).eq("id", meal.id).eq("user_id", user.id) : supabase.from("saved_meals").insert(r));
   let { error } = await write(row);
+  // Before 0010 is run there's no ingredients column: save the rest.
+  if (error && /ingredients/.test(error.message)) {
+    delete row.ingredients;
+    ({ error } = await write(row));
+  }
   if (missingFibre(error)) ({ error } = await write(noFibre(row)));
   refresh();
   return error ? { error: error.message } : { ok: true };

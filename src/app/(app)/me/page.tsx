@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarPlus, ChevronRight, Dumbbell, Moon, Sparkles, Target, Utensils } from "lucide-react";
+import { CalendarPlus, ChevronRight, ShoppingCart, Dumbbell, Moon, Sparkles, Target, Utensils } from "lucide-react";
 import { requireUser } from "@/lib/supabase/server";
 import { signPhotos } from "@/lib/photos";
 import { addDays, MAIN_MEALS, mondayOf } from "@/lib/macros";
@@ -23,6 +23,7 @@ import { IssueLogger } from "@/components/issue-logger";
 import { TYPE_STYLE } from "@/components/activity-card";
 import { SlotRow } from "@/components/calendar-bits";
 import { loadPlanner } from "@/lib/calendar";
+import { loadShopping } from "@/lib/meals";
 import { eventDays, kindColor, localTime } from "@/lib/calendar-core";
 
 export const dynamic = "force-dynamic";
@@ -80,6 +81,9 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
   const todaySlots = (planner?.slots ?? []).filter((s) => s.day === todayKey);
   const nextSlot = todaySlots.length ? null : (planner?.slots ?? []).find((s) => s.day > todayKey) ?? null;
   const socialDays = new Set((planner?.events ?? []).filter((e) => e.kind === "social" || e.kind === "travel").flatMap((e) => eventDays(e, offset)));
+  const mealsOn = mine && featureOn(features, "meals");
+  // Saturday and Sunday: next week's shopping list floats to the top.
+  const shopping = mealsOn && weekday >= 5 ? await loadShopping(supabase, user.id, offset, addDays(monday, 7)).catch(() => null) : null;
   const due = (reminders ?? []).filter((r) => addDays(String(r.next_due), -Number(r.lead_days)) <= todayKey);
   const warns = mine && featureOn(features, "warnings") ? warnings(weekDays.length ? weekDays : [today], (weekDays.length ? weekDays : [today]).length - 1, (me?.warnings_off as string[]) ?? []) : [];
   const avatar = p?.avatar_path ? ((await signPhotos([p.avatar_path])).get(p.avatar_path) ?? null) : null;
@@ -122,6 +126,20 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         {viewing && (
           <Link href="/me" className="flex items-center justify-between rounded-xl bg-accent/12 px-3.5 py-2.5 text-[13px] font-semibold text-accent">
             You&apos;re seeing {p?.display_name?.split(" ")[0]}&apos;s day as they see it <span>Back to you</span>
+          </Link>
+        )}
+        {shopping && (
+          <Link href="/shopping?w=next" className="card block space-y-1.5 border-meal/40 p-4">
+            <div className="flex items-center gap-2">
+              <ShoppingCart size={18} className="text-meal" />
+              <span className="flex-1 text-[15px] font-bold">Shopping for next week</span>
+              <span className="tabular text-[13px] font-semibold text-meal">{shopping.left} to get</span>
+              <ChevronRight size={16} className="text-mute" />
+            </div>
+            <p className="truncate text-[13px] text-mute">
+              {[...shopping.fromMeals, ...shopping.manual, ...shopping.staples].filter((i) => !i.checked).slice(0, 5).map((i) => i.name).join(", ") || "All done."}
+              {shopping.plannedCount === 0 ? " · plan next week's meals to add ingredients" : ""}
+            </p>
           </Link>
         )}
         <p className="text-[15px] leading-snug text-ink/90">{message}</p>
@@ -231,9 +249,9 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
             ))}
             {missingMeals.length > 0 && (
               <li>
-                <Link href="/food" className="flex items-center gap-3 rounded-lg bg-meal/10 px-3 py-2.5 text-[14px]">
+                <Link href={mealsOn ? "/meals" : "/food"} className="flex items-center gap-3 rounded-lg bg-meal/10 px-3 py-2.5 text-[14px]">
                   <CalendarPlus size={16} className="text-meal" />
-                  <span className="flex-1">Plan {missingMeals.map((s) => SLOT_LABEL[s]!.toLowerCase()).join(", ")}</span>
+                  <span className="flex-1">{mealsOn ? "Suggest" : "Plan"} {missingMeals.map((s) => SLOT_LABEL[s]!.toLowerCase()).join(", ")}</span>
                   <ChevronRight size={16} className="text-mute" />
                 </Link>
               </li>
@@ -288,7 +306,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         {mine && !FEATURES.some((f) => featureOn(features, f.key)) && (
           <Link href="/me/settings#features" className="card flex items-center gap-3 p-4">
             <Sparkles size={18} className="text-accent" />
-            <span className="flex-1 text-[14px]"><span className="font-semibold">More, if you want it:</span> daily check-ins, stats, goals, life reminders and calendar. All optional.</span>
+            <span className="flex-1 text-[14px]"><span className="font-semibold">More, if you want it:</span> daily check-ins, stats, goals, life reminders, calendar and meal planning. All optional.</span>
             <ChevronRight size={18} className="text-mute" />
           </Link>
         )}
