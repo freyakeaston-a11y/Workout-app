@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShoppingCart, Utensils, BarChart3, Bell, BookOpen, CalendarClock, CalendarDays, Flag, Home, List, Menu, Settings, Target, X } from "lucide-react";
@@ -28,10 +29,11 @@ export function SideMenu() {
       <button aria-label="Menu" onClick={() => setOpen(true)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-raised">
         <Menu size={20} />
       </button>
-      {open && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true">
-          <button aria-label="Close menu" className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} />
-          <nav className="absolute inset-y-0 left-0 w-[78%] max-w-[320px] border-r border-line bg-card px-3 pt-[calc(env(safe-area-inset-top)+12px)]" style={{ animation: "slide-in 0.18s ease-out" }}>
+      {/* Rendered on <body>: inside the blurred sticky header, "fixed" would be clipped to the header's box. */}
+      {open && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[100]" role="dialog" aria-modal="true">
+          <button aria-label="Close menu" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setOpen(false)} />
+          <nav className="absolute inset-y-0 left-0 w-[78%] max-w-[320px] overflow-y-auto border-r border-line bg-card px-3 pb-[calc(env(safe-area-inset-bottom)+16px)] shadow-2xl pt-[calc(env(safe-area-inset-top)+12px)]" style={{ animation: "slide-in 0.18s ease-out" }}>
             <div className="mb-4 flex items-center justify-between px-2">
               <span className="font-display text-[24px] font-bold">Pulse<span className="text-accent">.</span></span>
               <button aria-label="Close" onClick={() => setOpen(false)} className="flex h-10 w-10 items-center justify-center rounded-full text-mute"><X size={20} /></button>
@@ -49,7 +51,8 @@ export function SideMenu() {
               })}
             </ul>
           </nav>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
