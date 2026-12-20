@@ -45,11 +45,11 @@ export default async function CalendarSettingsPage() {
         <section className="space-y-2.5">
           <h2 className="font-display text-[18px] font-bold">3. How slots are chosen</h2>
           <ul className="list-disc space-y-1 pl-5 text-[13px] text-mute">
-            <li>How you feel comes from your latest readiness and your energy check-ins over the last 3 days. Feeling under this week counts as tired; a holiday week counts as good.</li>
-            <li>This week and next get the number for how you feel now. Later weeks use the normal number, plus extra in far weeks so there&apos;s space.</li>
-            <li>A busy week (lots of social or travel) gets one more slot, and its best slots are marked urgent. Being tired marks them urgent too.</li>
-            <li>When you feel good, suggested slots in the next few days drop off. Slots you keep always stay, and ones you dismiss never come back.</li>
-            <li>Slots go in free time in your windows, never on travel days, ideally the day after something social.</li>
+            <li>Every weekday evening is a slot, and each weekend day has a morning, afternoon and evening slot. A slot counts as booked if anything in your calendar overlaps it, or that day has travel.</li>
+            <li>A week that&apos;s filling up gets Time to self straight away, however far ahead it is.</li>
+            <li>An open week gets nothing until it&apos;s close (3 weeks by default). Then the number depends on how you feel: your latest readiness and your energy over the last 3 days.</li>
+            <li>Slots are urgent when a week is very full, or when you&apos;re tired. When you feel good, suggested slots in the next few days drop off.</li>
+            <li>Slots you keep always stay, and ones you dismiss never come back.</li>
           </ul>
           <ThresholdsForm settings={calSettings(cfg?.settings)} />
         </section>

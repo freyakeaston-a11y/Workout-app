@@ -47,7 +47,7 @@ export default async function CalendarPage() {
         ) : (
           <div className="card space-y-2 p-4">
             <p className="text-[14px] leading-snug">
-              You&apos;re <span className="font-semibold">{FEELING[feeling]}</span> ({why}), so this week and next aim for <span className="font-semibold">{need}</span> slots, more if the week is busy.
+              You&apos;re <span className="font-semibold">{FEELING[feeling]}</span> ({why}), so this week and next aim for <span className="font-semibold">{need}</span> slots. Weeks that are filling up get Time to self straight away; open weeks only from {settings.open_lead_days} days ahead.
             </p>
             {cfg?.error && <p className="text-[12px] text-danger">{cfg.error}</p>}
             <SyncButton synced={synced} />

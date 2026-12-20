@@ -18,48 +18,54 @@ export const EVENT_KINDS: { key: EventKind; label: string; color: string }[] = [
 export const kindColor = (k: string) => EVENT_KINDS.find((x) => x.key === k)?.color ?? "#8b93a7";
 
 export const CAL_DEFAULTS = {
-  need_good: 2, // slots a week when you're feeling good
+  need_good: 2, // Time to self slots a week when you're feeling good
   need_normal: 3,
   need_tired: 4,
-  far_weeks: 3, // from this many weeks out...
-  far_extra: 1, // ...add this many slots, to keep space further out
-  busy_events: 4, // social + travel events that make a week busy (adds a slot, and marks slots urgent)
+  fill_pct: 50, // a week is "filling up" once this % of its slots have plans
+  urgent_pct: 75, // ...and slots turn urgent from this % (or when you're tired)
+  open_lead_days: 21, // an open week gets nothing until it's this close
   trim_days: 3, // within this many days, drop suggested slots when feeling good
   readiness_good: 80,
   readiness_low: 70,
   energy_good: 4,
   energy_low: 2,
-  slot_minutes: 120,
-  weekday_start: "19:00",
-  weekday_end: "22:00",
-  weekend_start: "10:00",
-  weekend_end: "18:00",
-  weeks_ahead: 6,
+  weeks_ahead: 8,
+  weekday_evening_start: "19:00",
+  weekday_evening_end: "22:00",
+  weekend_morning_start: "09:00",
+  weekend_morning_end: "12:00",
+  weekend_afternoon_start: "13:00",
+  weekend_afternoon_end: "17:00",
+  weekend_evening_start: "18:00",
+  weekend_evening_end: "22:00",
   social_words: ["dinner", "drinks", "lunch", "brunch", "party", "birthday", "wedding", "date", "coffee", "catch up", "with", "bbq", "concert", "gig", "theatre", "cinema", "visit", "pub"],
   travel_words: ["flight", "fly", "train", "airport", "hotel", "trip", "travel", "holiday", "eurostar", "airbnb", "✈️"],
   work_words: ["work", "office", "meeting", "call", "shift", "client", "deadline", "conference"],
 };
 export type CalSettings = typeof CAL_DEFAULTS;
 export const NUMBER_SETTINGS: { key: keyof CalSettings; label: string; hint?: string; min: number; max: number }[] = [
-  { key: "need_good", label: "Slots a week when feeling good", min: 0, max: 14 },
-  { key: "need_normal", label: "Slots a week normally", min: 0, max: 14 },
-  { key: "need_tired", label: "Slots a week when tired", min: 0, max: 14 },
-  { key: "far_weeks", label: "Weeks out that count as far", hint: "This week is 0", min: 1, max: 12 },
-  { key: "far_extra", label: "Extra slots in far weeks", min: 0, max: 7 },
-  { key: "busy_events", label: "Social or travel events that make a week busy", min: 1, max: 30 },
-  { key: "trim_days", label: "Days ahead to trim when feeling good", min: 0, max: 14 },
+  { key: "fill_pct", label: "A week is filling up at (% of slots booked)", hint: "11 slots a week: 5 weekday evenings, 3 each weekend day", min: 0, max: 100 },
+  { key: "urgent_pct", label: "Slots turn urgent at (% booked)", min: 0, max: 100 },
+  { key: "open_lead_days", label: "Open weeks: start adding slots this many days ahead", min: 0, max: 90 },
+  { key: "need_good", label: "Slots a week when feeling good", min: 0, max: 11 },
+  { key: "need_normal", label: "Slots a week normally", min: 0, max: 11 },
+  { key: "need_tired", label: "Slots a week when tired", min: 0, max: 11 },
+  { key: "trim_days", label: "Days ahead to drop suggested slots when feeling good", min: 0, max: 14 },
   { key: "readiness_good", label: "Readiness that counts as good", min: 1, max: 100 },
   { key: "readiness_low", label: "Readiness that counts as low", min: 1, max: 100 },
   { key: "energy_good", label: "Energy that counts as good (1–5)", min: 1, max: 5 },
   { key: "energy_low", label: "Energy that counts as low (1–5)", min: 1, max: 5 },
-  { key: "slot_minutes", label: "Slot length (minutes)", min: 30, max: 480 },
-  { key: "weeks_ahead", label: "Weeks to plan ahead", min: 1, max: 9 },
+  { key: "weeks_ahead", label: "Weeks to look ahead", min: 1, max: 9 },
 ];
 export const TIME_SETTINGS: { key: keyof CalSettings; label: string }[] = [
-  { key: "weekday_start", label: "Weekday window from" },
-  { key: "weekday_end", label: "Weekday window to" },
-  { key: "weekend_start", label: "Weekend window from" },
-  { key: "weekend_end", label: "Weekend window to" },
+  { key: "weekday_evening_start", label: "Weekday evening from" },
+  { key: "weekday_evening_end", label: "Weekday evening to" },
+  { key: "weekend_morning_start", label: "Weekend morning from" },
+  { key: "weekend_morning_end", label: "Weekend morning to" },
+  { key: "weekend_afternoon_start", label: "Weekend afternoon from" },
+  { key: "weekend_afternoon_end", label: "Weekend afternoon to" },
+  { key: "weekend_evening_start", label: "Weekend evening from" },
+  { key: "weekend_evening_end", label: "Weekend evening to" },
 ];
 export const WORD_SETTINGS: { key: "social_words" | "travel_words" | "work_words"; label: string }[] = [
   { key: "social_words", label: "Social words" },
@@ -133,11 +139,33 @@ export function feelingOf(readiness: number | null, energy: number | null, mode:
   return { feeling: "normal", why: what };
 }
 
+export type DaySlot = { day: string; part: "morning" | "afternoon" | "evening"; start: Date; end: Date };
+
+/** The week's slots: each weekday evening, and morning, afternoon and evening at weekends. */
+export function slotsOfWeek(monday: string, s: CalSettings, offset: number): DaySlot[] {
+  const out: DaySlot[] = [];
+  for (let i = 0; i < 7; i++) {
+    const day = addDay(monday, i);
+    const parts: [DaySlot["part"], string, string][] = i < 5
+      ? [["evening", s.weekday_evening_start, s.weekday_evening_end]]
+      : [["morning", s.weekend_morning_start, s.weekend_morning_end], ["afternoon", s.weekend_afternoon_start, s.weekend_afternoon_end], ["evening", s.weekend_evening_start, s.weekend_evening_end]];
+    for (const [part, a, b] of parts) {
+      const from = minutesOf(a);
+      const to = minutesOf(b);
+      if (to > from) out.push({ day, part, start: atLocal(day, from, offset), end: atLocal(day, to, offset) });
+    }
+  }
+  return out;
+}
+
 /**
- * Plans "Time to self" slots from this week to `weeks_ahead` weeks out.
- * - How many a week depends on how you feel now (this week and next) and on how busy the week is.
- * - Weeks further out get extra space; as days get close and you feel good, suggested slots are trimmed.
- * - Slots never overlap events; days with travel get none. Kept slots stay; dismissed ones never come back.
+ * Plans "Time to self" slots.
+ * - Every weekday evening and each weekend morning, afternoon and evening is a slot. A slot is booked if anything in
+ *   your calendar overlaps it, or the day has travel.
+ * - A week that's filling up (fill_pct of its slots booked) gets Time to self straight away, however far ahead.
+ * - An open week gets nothing until it's within open_lead_days; then how many depends on how you feel.
+ * - Urgent when the week is very full (urgent_pct) or you're tired. Close days drop suggested slots when you feel good.
+ * - Slots you keep always stay; dismissed ones never come back.
  */
 export function planSlots(opts: {
   events: CalEvent[];
@@ -153,73 +181,49 @@ export function planSlots(opts: {
   const dismissed = new Set(opts.dismissed.map((x) => new Date(x).toISOString()));
   const today = localDay(now, offset);
   const monday = mondayOfDay(today);
-  const len = Math.max(30, s.slot_minutes);
-
-  // Index events by day.
-  const byDay = new Map<string, CalEvent[]>();
-  for (const e of events) for (const d of eventDays(e, offset)) byDay.set(d, [...(byDay.get(d) ?? []), e]);
-  const busyAt = (from: Date, to: Date) =>
-    events.some((e) => !e.all_day && Date.parse(e.start_at) < to.getTime() + 30 * 60000 && Date.parse(e.end_at) > from.getTime() - 30 * 60000);
+  const travelDays = new Set(events.filter((e) => e.kind === "travel").flatMap((e) => eventDays(e, offset)));
+  const booked = (sl: DaySlot) =>
+    travelDays.has(sl.day) || events.some((e) => !e.all_day && Date.parse(e.start_at) < sl.end.getTime() && Date.parse(e.end_at) > sl.start.getTime());
+  const partName = { morning: "morning", afternoon: "afternoon", evening: "evening" };
+  const needFor = (f: Feeling) => (f === "good" ? s.need_good : f === "tired" ? s.need_tired : s.need_normal);
 
   const out: Slot[] = [];
   for (let w = 0; w < s.weeks_ahead; w++) {
     const wkStart = addDay(monday, w * 7);
-    const days = Array.from({ length: 7 }, (_, i) => addDay(wkStart, i));
-    const socialCount = days.reduce((n, d) => n + (byDay.get(d) ?? []).filter((e) => (e.kind === "social" || e.kind === "travel") && !e.all_day).length, 0)
-      + new Set(days.filter((d) => (byDay.get(d) ?? []).some((e) => e.kind === "travel" && e.all_day))).size;
-    const busy = socialCount >= s.busy_events;
+    const all = slotsOfWeek(wkStart, s, offset);
+    const taken = all.filter(booked);
+    const pct = all.length ? Math.round((100 * taken.length) / all.length) : 0;
+    const filling = pct >= s.fill_pct;
+    const veryFull = pct >= s.urgent_pct;
+    const free = all.filter((sl) => !booked(sl) && sl.start.getTime() > now.getTime() + 30 * 60000);
+    const daysAway = (d: string) => Math.round((Date.parse(d) - Date.parse(today)) / 86400000);
+    // Open weeks only get slots once they're close; filling weeks get them now.
+    const eligible = filling ? free : free.filter((sl) => daysAway(sl.day) <= s.open_lead_days);
+    const keptHere = free.filter((sl) => kept.has(sl.start.toISOString()));
+    if (!eligible.length && !keptHere.length) continue;
+
+    // Further out than this week and next we can't know how you'll feel, so use the normal number.
     const f: Feeling = w < 2 ? feeling : "normal";
-    let need = f === "good" ? s.need_good : f === "tired" ? s.need_tired : s.need_normal;
-    if (w >= s.far_weeks) need += s.far_extra;
-    if (busy) need += 1;
-    const urgentWeek = busy || (w < 2 && feeling === "tired");
+    let need = needFor(f) + (veryFull ? 1 : 0);
+    if (w === 0) need = Math.round((need * new Set(free.map((x) => x.day)).size) / 7) || (free.length ? 1 : 0);
+    const urgentWeek = veryFull || (w < 2 && feeling === "tired");
 
-    // One candidate per day: the first free stretch in that day's window.
-    type Cand = { day: string; start: Date; end: Date; score: number; why: string };
-    const cands: Cand[] = [];
-    for (const day of days) {
-      const evs = byDay.get(day) ?? [];
-      if (evs.some((e) => e.kind === "travel")) continue;
-      const weekend = weekdayOf(day) >= 5;
-      const from = minutesOf(weekend ? s.weekend_start : s.weekday_start);
-      const to = minutesOf(weekend ? s.weekend_end : s.weekday_end);
-      for (let m = from; m + len <= to; m += 30) {
-        const start = atLocal(day, m, offset);
-        const end = new Date(start.getTime() + len * 60000);
-        if (start.getTime() < now.getTime() + 30 * 60000) continue;
-        if (busyAt(start, end)) continue;
-        const prev = byDay.get(addDay(day, -1)) ?? [];
-        const afterSocial = prev.some((e) => e.kind === "social" || e.kind === "travel");
-        const sameDaySocial = evs.some((e) => e.kind === "social" && !e.all_day);
-        cands.push({ day, start, end, score: (afterSocial ? 3 : 0) - (sameDaySocial ? 2 : 0) + (weekend ? 0.5 : 0), why: afterSocial ? "after a busy day" : sameDaySocial ? "a gap on a social day" : weekend ? "a free weekend day" : "a free evening" });
-        break;
-      }
-    }
-
-    // Past days of this week can't get slots, so ask for proportionally fewer.
-    const open = days.filter((d) => d >= today).length;
-    if (w === 0) need = Math.round((need * open) / 7);
-
-    const chosen: Cand[] = [];
-    for (const c of cands) if (kept.has(c.start.toISOString())) chosen.push(c);
-    const pool = cands.filter((c) => !dismissed.has(c.start.toISOString()) && !chosen.includes(c));
+    // Prefer the day after something social, spread out, and evenings over daytime at weekends.
+    const busyDays = new Set(taken.map((x) => x.day));
+    const score = (sl: DaySlot) => (busyDays.has(addDay(sl.day, -1)) ? 3 : 0) - (busyDays.has(sl.day) ? 1 : 0) + (sl.part === "evening" ? 0.5 : 0);
+    const chosen: DaySlot[] = [...keptHere];
+    const pool = eligible.filter((sl) => !dismissed.has(sl.start.toISOString()) && !chosen.includes(sl));
     while (chosen.length < need && pool.length) {
-      pool.sort((a, b) => {
-        const near = (c: Cand) => chosen.some((x) => Math.abs(Date.parse(x.day) - Date.parse(c.day)) <= 86400000) ? 2 : 0;
-        return b.score - near(b) - (a.score - near(a)) || a.start.getTime() - b.start.getTime();
-      });
+      const near = (sl: DaySlot) => (chosen.some((c) => Math.abs(Date.parse(c.day) - Date.parse(sl.day)) <= 86400000) ? 2 : 0);
+      pool.sort((a, b) => score(b) - near(b) - (score(a) - near(a)) || a.start.getTime() - b.start.getTime());
       chosen.push(pool.shift()!);
     }
     chosen.sort((a, b) => a.start.getTime() - b.start.getTime());
-    const urgentN = urgentWeek ? Math.max(1, Math.min(s.need_good, chosen.length)) : 0;
-    // The best-scoring slots carry the urgency.
-    const ranked = [...chosen].sort((a, b) => b.score - a.score || a.start.getTime() - b.start.getTime()).slice(0, urgentN);
     for (const c of chosen) {
       const isKept = kept.has(c.start.toISOString());
-      const urgent = ranked.includes(c);
-      const daysAway = Math.round((Date.parse(c.day) - Date.parse(today)) / 86400000);
-      if (!isKept && !urgent && feeling === "good" && daysAway <= s.trim_days) continue;
-      out.push({ start: c.start.toISOString(), end: c.end.toISOString(), day: c.day, urgent, kept: isKept, why: busy ? `a busy week (${socialCount} plans), ${c.why}` : c.why });
+      if (!isKept && !urgentWeek && feeling === "good" && daysAway(c.day) <= s.trim_days) continue;
+      const why = `${filling ? `week ${pct}% booked` : "an open week"}, free ${partName[c.part]}${busyDays.has(addDay(c.day, -1)) ? " after a busy day" : ""}`;
+      out.push({ start: c.start.toISOString(), end: c.end.toISOString(), day: c.day, urgent: urgentWeek, kept: isKept, why });
     }
   }
   return out;
