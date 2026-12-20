@@ -1,5 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
+import { RestTimer, setFinished } from "@/components/rest-timer";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, HeartPulse, Plus, RefreshCw, Target, TrendingUp, Watch } from "lucide-react";
@@ -136,7 +137,8 @@ export function WorkoutSession({
     });
 
   return (
-    <div className="space-y-3 px-4 pb-6">
+    <div className="space-y-3 px-4 pb-24">
+      <RestTimer />
       {days.length > 1 && (
         <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
           {days.map((d) => (
@@ -268,7 +270,7 @@ export function WorkoutSession({
                     <button
                       type="button"
                       aria-pressed={s.done}
-                      onClick={() => update(ei, si, { done: !s.done })}
+                      onClick={() => { if (!s.done) setFinished(); update(ei, si, { done: !s.done }); }}
                       className={`w-full rounded-md border py-1.5 text-[12px] font-semibold ${s.done ? "border-ink bg-ink text-bg" : "border-line text-mute"}`}
                     >
                       {s.done ? "✓ Done" : "Mark done"}
