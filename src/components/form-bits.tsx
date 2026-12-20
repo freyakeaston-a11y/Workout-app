@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 
 export function PrivacyToggle({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
   return (
-    <div className="grid grid-cols-2 gap-1 rounded-full bg-raised p-1">
+    <div className="grid grid-cols-2 gap-1 bg-raised p-1">
       {[
         { v: false, label: "Friends", icon: Globe },
         { v: true, label: "Only me", icon: Lock },

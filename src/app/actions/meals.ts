@@ -10,6 +10,7 @@ const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
 const isSlot = (s: string): s is PlanSlot => (PLAN_SLOTS as readonly string[]).includes(s);
 
 function refresh() {
+  revalidatePath("/plan");
   revalidatePath("/meals");
   revalidatePath("/shopping");
   revalidatePath("/me");

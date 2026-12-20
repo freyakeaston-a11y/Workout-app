@@ -34,7 +34,7 @@ export default async function CalendarPage() {
       <header className="sticky top-0 z-30 flex items-center gap-3 bg-bg/85 px-4 pt-3 pb-3 backdrop-blur-xl">
         <SideMenu />
         <h1 className="font-display flex-1 text-[26px] font-bold">Calendar</h1>
-        <Link href="/calendar/settings" aria-label="Calendar settings" className="flex h-10 w-10 items-center justify-center rounded-full bg-raised"><Settings size={18} /></Link>
+        <Link href="/calendar/settings" aria-label="Calendar settings" className="flex h-10 w-10 items-center justify-center bg-raised"><Settings size={18} /></Link>
       </header>
       <div className="space-y-4 px-4 pb-8">
         {!on && <FeatureOff feature="calendar" text="Calendar is off, so nothing shows on Me and your Time to self calendar stays empty." />}

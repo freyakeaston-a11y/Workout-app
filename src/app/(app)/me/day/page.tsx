@@ -35,10 +35,10 @@ export default async function DayPage({ searchParams }: { searchParams: Promise<
       <PageHeader title={isToday ? "Today" : day === addDays(todayKey, -1) ? "Yesterday" : "Past day"} back="/me" />
       <div className="space-y-4 px-4 pb-8">
         <div className="flex items-center gap-2">
-          <Link href={`/me/day?d=${addDays(day, -1)}`} aria-label="Day before" className="flex h-10 w-10 items-center justify-center rounded-full bg-raised"><ChevronLeft size={18} /></Link>
+          <Link href={`/me/day?d=${addDays(day, -1)}`} aria-label="Day before" className="flex h-10 w-10 items-center justify-center bg-raised"><ChevronLeft size={18} /></Link>
           <div className="flex-1 text-center text-[15px] font-semibold">{label(day)}</div>
           {isToday ? <span className="h-10 w-10" /> : (
-            <Link href={`/me/day?d=${addDays(day, 1)}`} aria-label="Day after" className="flex h-10 w-10 items-center justify-center rounded-full bg-raised"><ChevronRight size={18} /></Link>
+            <Link href={`/me/day?d=${addDays(day, 1)}`} aria-label="Day after" className="flex h-10 w-10 items-center justify-center bg-raised"><ChevronRight size={18} /></Link>
           )}
         </div>
         {s && <ScoreRow label="Scores" s={s} />}

@@ -1,7 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
-import { addGoal, deleteGoal, renameGoal, setGoalStatus } from "@/app/actions/planner";
+import { addGoal, deleteGoal, renameGoal, setGoalParent, setGoalStatus } from "@/app/actions/planner";
 import { goalTone } from "@/components/goal-chips";
 
 type Goal = { id: string; title: string; status: "open" | "on_track" | "done"; quarter: number | null; month: number | null; parent_id: string | null };
@@ -15,7 +15,7 @@ function Row({ g, parents }: { g: Goal; parents: Goal[] }) {
   const parent = parents.find((p) => p.id === g.parent_id);
   return (
     <li className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 ${goalTone(g.status)}`}>
-      <button aria-label="Change status" onClick={() => start(() => setGoalStatus(g.id, NEXT[g.status]))} className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${g.status === "done" ? "border-emerald-300 bg-emerald-400 text-bg" : g.status === "on_track" ? "border-emerald-300/60" : "border-mute/50"}`}>
+      <button aria-label="Change status" onClick={() => start(() => setGoalStatus(g.id, NEXT[g.status]))} className={`flex h-6 w-6 shrink-0 items-center justify-center border ${g.status === "done" ? "border-accent bg-accent text-card" : g.status === "on_track" ? "border-accent/60" : "border-mute/50"}`}>
         {g.status === "done" && <Check size={14} strokeWidth={3} />}
       </button>
       <div className="min-w-0 flex-1">
@@ -26,8 +26,17 @@ function Row({ g, parents }: { g: Goal; parents: Goal[] }) {
         ) : (
           <button onClick={() => setEditing(true)} className="block w-full truncate text-left text-[14px] text-ink">{g.title}</button>
         )}
-        {(parent || g.status === "on_track") && <div className="truncate text-[11px] opacity-80">{[g.status === "on_track" && "On track", parent && `↳ ${parent.title}`].filter(Boolean).join(" · ")}</div>}
+        {g.status === "on_track" && <div className="truncate text-[11px] opacity-80">On track</div>}
       </div>
+      {parents.length > 0 && (
+        <label className={`relative flex max-w-[42%] shrink-0 items-center px-2 py-0.5 text-[11px] font-semibold ${parent ? "bg-accent/15 text-accent" : "text-mute/80"}`}>
+          <span className="truncate">{parent ? `↳ ${parent.title}` : "+ Part of"}</span>
+          <select aria-label="Part of which goal" className="absolute inset-0 opacity-0" value={g.parent_id ?? ""} onChange={(e) => start(() => setGoalParent(g.id, e.target.value || null))}>
+            <option value="">Not part of a bigger goal</option>
+            {parents.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+          </select>
+        </label>
+      )}
       <button aria-label="Delete" onClick={() => start(() => deleteGoal(g.id))} className="text-mute/70"><Trash2 size={14} /></button>
     </li>
   );
@@ -106,7 +115,7 @@ export function GoalsBoard({ year, goals, currentQuarter, currentMonth }: { year
           </section>
         );
       })()}
-      <p className="text-[12px] text-mute">Tap the circle: open, then on track (pale green), then done (green). Tap a goal to rename it. This month&apos;s goals show at the top of Me.</p>
+      <p className="text-[12px] text-mute">Tap the circle: open, then on track (pale green), then done (green). Tap a goal to rename it, and its tag to choose the bigger goal it&apos;s part of. This month&apos;s goals show at the top of Me with that tag.</p>
     </div>
   );
 }

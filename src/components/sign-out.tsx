@@ -8,7 +8,7 @@ export function SignOut() {
   return (
     <button
       aria-label="Sign out"
-      className="flex h-10 w-10 items-center justify-center rounded-full bg-raised text-mute"
+      className="flex h-10 w-10 items-center justify-center bg-raised text-mute"
       onClick={async () => {
         await createClient().auth.signOut();
         router.replace("/login");

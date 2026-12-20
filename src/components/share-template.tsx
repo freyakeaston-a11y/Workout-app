@@ -63,7 +63,7 @@ export function ShareTemplate({ templateId, friends }: { templateId: string; fri
                       else setSent((s) => [...s, f.id]);
                     })
                   }
-                  className={`flex h-9 items-center gap-1 rounded-full px-4 text-[13px] font-semibold ${done ? "text-accent" : "bg-ink text-bg"}`}
+                  className={`flex h-9 items-center gap-1 px-4 text-[13px] font-semibold ${done ? "text-accent" : "bg-ink text-bg"}`}
                 >
                   {done ? <><Check size={14} /> Sent</> : "Send"}
                 </button>

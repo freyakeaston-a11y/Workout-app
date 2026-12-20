@@ -27,10 +27,10 @@ type Day = {
 };
 
 const STAGES = [
-  ["deep_minutes", "Deep", "#4c6ef5"],
-  ["rem_minutes", "REM", "#4cc9f0"],
-  ["light_minutes", "Light", "#8fb8ff"],
-  ["awake_minutes", "Awake", "#f7c948"],
+  ["deep_minutes", "Deep", "#7f97b8"],
+  ["rem_minutes", "REM", "#9cc3d6"],
+  ["light_minutes", "Light", "#c8d6e6"],
+  ["awake_minutes", "Awake", "#e5cf94"],
 ] as const;
 
 function dayLabel(day: string, today: string) {

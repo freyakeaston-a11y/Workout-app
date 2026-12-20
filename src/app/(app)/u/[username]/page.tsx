@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Lock } from "lucide-react";
 import { requireUser } from "@/lib/supabase/server";
@@ -9,7 +10,7 @@ import { ActivityCard } from "@/components/activity-card";
 import { ProfileStats } from "@/components/profile-stats";
 import { FollowButton, NotifyBell, RemoveFollowerButton, UnfollowButton } from "@/components/friend-buttons";
 import { ShareControls } from "@/components/share-controls";
-import { DEFAULT_PUBLIC } from "@/lib/privacy";
+import { DEFAULT_PUBLIC, SHARE_KEYS } from "@/lib/privacy";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,9 @@ export default async function UserPage({ params }: { params: Promise<{ username:
               <UnfollowButton followeeId={p.id} />
               <NotifyBell followeeId={p.id} on={!!f?.notify} />
               <span className="text-[13px] text-mute">{f?.notify ? "You'll be notified" : "Bell off"}</span>
+              {SHARE_KEYS.every((k) => ((f?.share as string[] | null) ?? (p.public_share as string[] | null) ?? []).includes(k.key)) && (
+                <Link href={`/me?as=${p.id}`} className="ml-auto text-[13px] font-semibold text-accent">See their day</Link>
+              )}
             </>
           ) : (
             <FollowButton username={p.username} state="none" label={back ? "Follow back" : "Follow"} />

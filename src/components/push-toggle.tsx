@@ -50,7 +50,7 @@ export function PushToggle({ vapidKey }: { vapidKey: string }) {
             {state === "loading" && "Checking…"}
           </div>
         </div>
-        {state === "off" && <button onClick={enable} className="h-10 rounded-full bg-accent px-4 text-[14px] font-bold text-accent-ink">Turn on</button>}
+        {state === "off" && <button onClick={enable} className="h-10 bg-accent px-4 text-[14px] font-bold text-accent-ink">Turn on</button>}
       </div>
       {note && <p className="text-[13px] text-mute">{note}</p>}
     </div>

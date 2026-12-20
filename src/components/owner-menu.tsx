@@ -12,7 +12,7 @@ export function OwnerMenu({ id, isPrivate, editable = true }: { id: string; isPr
   const router = useRouter();
   return (
     <div className="relative">
-      <button aria-label="More" onClick={() => setOpen(!open)} className="flex h-10 w-10 items-center justify-center rounded-full bg-raised">
+      <button aria-label="More" onClick={() => setOpen(!open)} className="flex h-10 w-10 items-center justify-center bg-raised">
         <MoreHorizontal size={20} />
       </button>
       {open && (

@@ -16,6 +16,7 @@ export async function addDatedPlan(day: string, kind: string, templateId: string
   if (error) return { error: error.message };
   revalidatePath("/schedule");
   revalidatePath("/me");
+  revalidatePath("/plan");
   return { ok: true };
 }
 

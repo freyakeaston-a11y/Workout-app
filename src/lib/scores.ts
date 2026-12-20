@@ -9,9 +9,9 @@ export const SCORE_LABEL: Record<ScoreKey, string> = { activity: "Activity", mac
 export const SCORE_COLOR: Record<ScoreKey, string> = {
   activity: "var(--color-run)",
   macros: "var(--color-meal)",
-  sleep: "var(--color-accent)",
+  sleep: "var(--color-lift)",
   hydration: "var(--color-swim)",
-  fun: "#f472b6",
+  fun: "#c4a8d4",
 };
 
 export { ISSUES_LIST as ISSUES, issueOf } from "@/lib/issues";

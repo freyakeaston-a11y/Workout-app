@@ -21,7 +21,7 @@ export default async function SettingsPage() {
   const avatar = p?.avatar_path ? ((await signPhotos([p.avatar_path])).get(p.avatar_path) ?? null) : null;
   return (
     <div>
-      <PageHeader title="Settings" back="/me" right={<Link href="/me/posts" className="flex h-9 items-center gap-1.5 rounded-full bg-raised px-3 text-[13px] font-semibold"><List size={15} /> My posts</Link>} />
+      <PageHeader title="Settings" back="/me" right={<Link href="/me/posts" className="flex h-9 items-center gap-1.5 bg-raised px-3 text-[13px] font-semibold"><List size={15} /> My posts</Link>} />
       <div className="space-y-8 px-4 pb-8">
         <ProfileEditor name={p?.display_name ?? ""} username={p?.username ?? ""} avatarUrl={avatar} seed={user.id} />
 

@@ -66,7 +66,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             <Link
               key={p.id}
               href={p.id === user.id ? `/schedule?w=${week}` : `/schedule?who=${p.id}&w=${week}`}
-              className={`flex h-11 shrink-0 items-center gap-2 rounded-full pr-4 pl-1.5 text-[14px] font-semibold ${p.id === target ? "bg-ink text-bg" : "bg-raised text-mute"}`}
+              className={`flex h-11 shrink-0 items-center gap-2 pr-4 pl-1.5 text-[14px] font-semibold ${p.id === target ? "bg-ink text-bg" : "bg-raised text-mute"}`}
             >
               <Avatar name={p.display_name} size={30} seed={p.id} />
               {p.id === user.id ? "You" : p.display_name.split(" ")[0]}
@@ -75,12 +75,12 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
       </div>
 
       <div className="flex items-center justify-between px-4 pb-3">
-        <Link href={q(addDays(week, -7))} aria-label="Previous week" className="flex h-10 w-10 items-center justify-center rounded-full bg-raised"><ChevronLeft size={20} /></Link>
+        <Link href={q(addDays(week, -7))} aria-label="Previous week" className="flex h-10 w-10 items-center justify-center bg-raised"><ChevronLeft size={20} /></Link>
         <div className="text-center">
           <div className="font-display text-[18px] font-bold">{weekLabel}</div>
           {week !== thisWeek && <Link href={q(thisWeek)} className="text-[12px] font-semibold text-accent">Back to this week</Link>}
         </div>
-        <Link href={q(addDays(week, 7))} aria-label="Next week" className={`flex h-10 w-10 items-center justify-center rounded-full bg-raised ${week >= addDays(thisWeek, 14) ? "pointer-events-none opacity-30" : ""}`}><ChevronRight size={20} /></Link>
+        <Link href={q(addDays(week, 7))} aria-label="Next week" className={`flex h-10 w-10 items-center justify-center bg-raised ${week >= addDays(thisWeek, 14) ? "pointer-events-none opacity-30" : ""}`}><ChevronRight size={20} /></Link>
       </div>
 
       <ol className="space-y-3 px-4">
@@ -125,7 +125,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
                   })}
                   {openPlans.map((p) => (
                     <li key={p.id} className="flex items-center gap-2 text-[14px]">
-                      <span className="h-[15px] w-[15px] rounded-full border-2 border-dashed border-mute/60" />
+                      <span className="h-[15px] w-[15px] border-2 border-dashed border-mute/60" />
                       {mine && p.template_id && !past ? (
                         <Link href={`/log/workout?template=${p.template_id}`} className="flex-1 truncate">{nameOf(p)}</Link>
                       ) : (

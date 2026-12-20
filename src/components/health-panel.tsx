@@ -36,7 +36,7 @@ export function HealthPanel({ connected, lastSynced, lastError, todayKey, flash,
                   router.refresh();
                 })
               }
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-raised"
+              className="flex h-10 w-10 items-center justify-center bg-raised"
             >
               <RefreshCw size={18} className={syncing ? "animate-spin" : ""} />
             </button>

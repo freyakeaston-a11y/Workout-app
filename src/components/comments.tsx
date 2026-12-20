@@ -43,7 +43,7 @@ export function Comments({ activityId, me, owner, comments }: { activityId: stri
         }}
       >
         <textarea className="field min-h-12 flex-1 resize-none" rows={1} placeholder="Add a comment" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} />
-        <button aria-label="Send" disabled={!text.trim() || pending} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent text-accent-ink disabled:opacity-40">
+        <button aria-label="Send" disabled={!text.trim() || pending} className="flex h-12 w-12 shrink-0 items-center justify-center bg-accent text-accent-ink disabled:opacity-40">
           <ArrowUp size={20} strokeWidth={2.6} />
         </button>
       </form>

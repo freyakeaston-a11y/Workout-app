@@ -59,10 +59,10 @@ export function SavedMeals({ meals }: { meals: Meal[] }) {
                 <div className="truncate text-[15px]">{m.name}</div>
                 <div className="tabular text-[12px] text-mute">{m.kcal} kcal · P {m.protein_g}g · C {m.carbs_g}g · F {m.fat_g}g · Fibre {m.fibre_g ?? 0}g{(m.ingredients ?? []).length ? ` · ${(m.ingredients ?? []).length} ingredients` : ""}</div>
               </div>
-              <button aria-label={`Edit ${m.name}`} className="flex h-9 w-9 items-center justify-center rounded-full text-mute active:bg-raised" onClick={() => { setEditing(m.id); setF({ name: m.name, kcal: String(m.kcal), protein_g: String(m.protein_g), carbs_g: String(m.carbs_g), fat_g: String(m.fat_g), fibre_g: String(m.fibre_g ?? 0), ingredients: (m.ingredients ?? []).join("\n") }); }}>
+              <button aria-label={`Edit ${m.name}`} className="flex h-9 w-9 items-center justify-center text-mute active:bg-raised" onClick={() => { setEditing(m.id); setF({ name: m.name, kcal: String(m.kcal), protein_g: String(m.protein_g), carbs_g: String(m.carbs_g), fat_g: String(m.fat_g), fibre_g: String(m.fibre_g ?? 0), ingredients: (m.ingredients ?? []).join("\n") }); }}>
                 <Pencil size={16} />
               </button>
-              <button aria-label={`Archive ${m.name}`} disabled={pending} className="flex h-9 w-9 items-center justify-center rounded-full text-mute active:bg-raised" onClick={() => start(() => archiveSavedMeal(m.id, true))}>
+              <button aria-label={`Archive ${m.name}`} disabled={pending} className="flex h-9 w-9 items-center justify-center text-mute active:bg-raised" onClick={() => start(() => archiveSavedMeal(m.id, true))}>
                 <Archive size={16} />
               </button>
             </li>

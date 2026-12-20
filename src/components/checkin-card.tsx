@@ -39,7 +39,7 @@ export function CheckinCard({
   if (!open)
     return (
       <button onClick={() => setOpen(true)} className="card flex w-full items-center gap-3 p-4 text-left">
-        <span className={`flex h-8 w-8 items-center justify-center rounded-full ${done ? "bg-accent text-accent-ink" : "bg-raised text-mute"}`}><Check size={16} /></span>
+        <span className={`flex h-8 w-8 items-center justify-center ${done ? "bg-accent text-accent-ink" : "bg-raised text-mute"}`}><Check size={16} /></span>
         <span className="flex-1">
           <span className="block text-[15px] font-bold">{title}</span>
           <span className="block text-[12px] text-mute">{done ? "Done. Tap to change." : (hint ?? "Takes 20 seconds")}</span>

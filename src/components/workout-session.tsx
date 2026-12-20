@@ -76,7 +76,7 @@ export function WorkoutSession({
     return (
       <div className="relative space-y-4 px-4 pt-6 text-center">
         {result.weightUp && <Confetti id={`done-${result.id}`} always />}
-        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-accent text-accent-ink">
+        <div className="mx-auto flex h-20 w-20 items-center justify-center bg-accent text-accent-ink">
           <Check size={40} strokeWidth={3} />
         </div>
         <h2 className="font-display text-[28px] font-bold">Session saved</h2>

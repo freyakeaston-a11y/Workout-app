@@ -67,7 +67,7 @@ export function RestTimer() {
   const bottom = "calc(env(safe-area-inset-bottom) + 76px)";
   if (!open)
     return (
-      <button onClick={() => setOpen(true)} style={{ bottom }} className="fixed right-4 z-40 flex h-12 items-center gap-2 rounded-full border border-line bg-card px-4 text-[14px] font-semibold shadow-xl">
+      <button onClick={() => setOpen(true)} style={{ bottom }} className="fixed right-4 z-40 flex h-12 items-center gap-2 border border-line bg-card px-4 text-[14px] font-semibold shadow-xl">
         <Timer size={17} className="text-accent" /> {startedAt != null ? <span className="tabular">{fmt(elapsed)}</span> : "Rest"}
       </button>
     );
@@ -81,14 +81,14 @@ export function RestTimer() {
           <div className={`font-display tabular text-[34px] leading-tight font-bold ${up ? "text-accent" : ""}`}>{fmt(elapsed)}<span className="text-[15px] font-semibold text-mute"> / {fmt(target)}</span></div>
         </div>
         {startedAt == null ? (
-          <button aria-label="Start rest" onClick={start} className="flex h-12 w-12 items-center justify-center rounded-full bg-accent text-accent-ink"><Play size={20} /></button>
+          <button aria-label="Start rest" onClick={start} className="flex h-12 w-12 items-center justify-center bg-accent text-accent-ink"><Play size={20} /></button>
         ) : (
           <>
-            <button aria-label="Restart" onClick={start} className="flex h-11 w-11 items-center justify-center rounded-full bg-raised"><RotateCcw size={18} /></button>
+            <button aria-label="Restart" onClick={start} className="flex h-11 w-11 items-center justify-center bg-raised"><RotateCcw size={18} /></button>
             <button
               aria-label={pausedAt ? "Resume" : "Pause"}
               onClick={() => { if (pausedAt) { setStartedAt((s) => (s ?? 0) + (Date.now() - pausedAt)); setPausedAt(null); } else setPausedAt(Date.now()); }}
-              className="flex h-11 w-11 items-center justify-center rounded-full bg-raised"
+              className="flex h-11 w-11 items-center justify-center bg-raised"
             >
               {pausedAt ? <Play size={18} /> : <Pause size={18} />}
             </button>
@@ -96,7 +96,7 @@ export function RestTimer() {
         )}
         <button aria-label="Close timer" onClick={() => { setOpen(false); if (up) setStartedAt(null); }} className="flex h-9 w-9 items-center justify-center rounded-full text-mute"><X size={18} /></button>
       </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised"><div className={`h-full rounded-full ${up ? "bg-accent" : "bg-accent/60"}`} style={{ width: `${pct}%` }} /></div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised"><div className={`h-full ${up ? "bg-accent" : "bg-accent/60"}`} style={{ width: `${pct}%` }} /></div>
       <div className="mt-3 flex items-center gap-1.5">
         {TARGETS.map((t) => (
           <button key={t} onClick={() => { setTarget(t); localStorage.setItem("rest-target", String(t)); beeped.current = elapsed >= t; }} className={`chip min-h-8 flex-1 justify-center px-2 text-[12px] ${t === target ? "chip-on" : ""}`}>{fmt(t)}</button>

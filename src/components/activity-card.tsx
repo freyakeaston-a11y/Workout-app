@@ -263,7 +263,7 @@ export function ActivityCard({ item, me, full = false }: { item: FeedItem; me: s
 
       <div className="flex items-center justify-between gap-2 border-t border-line px-3 py-2">
         <Reactions activityId={item.id} me={me} reactions={item.reactions} />
-        <Link href={`/activity/${item.id}#comments`} className="flex h-10 items-center gap-1.5 rounded-full px-3 text-[14px] text-mute active:bg-raised">
+        <Link href={`/activity/${item.id}#comments`} className="flex h-10 items-center gap-1.5 px-3 text-[14px] text-mute active:bg-raised">
           <MessageCircle size={18} />
           {item.comments.length > 0 && <span className="tabular">{item.comments.length}</span>}
         </Link>

@@ -61,7 +61,7 @@ export function FoodDay({ view, saved }: { view: DayView; saved: Saved[] }) {
           </div>
           {!editing && (
             <button
-              className="flex h-9 items-center gap-1.5 rounded-full border border-line px-3 text-[13px] font-semibold"
+              className="flex h-9 items-center gap-1.5 border border-line px-3 text-[13px] font-semibold"
               onClick={() => {
                 setDraft(Object.fromEntries(KEYS.map(([k]) => [k, String(view.totals[k])])));
                 setEditing(true);
@@ -129,7 +129,7 @@ export function FoodDay({ view, saved }: { view: DayView; saved: Saved[] }) {
                 <button
                   disabled={pending}
                   onClick={() => run(() => setSkipped(view.day, slot, !skipped))}
-                  className={`flex h-8 items-center gap-1 rounded-full px-3 text-[12px] font-semibold ${skipped ? "bg-ink text-bg" : "border border-line text-mute"}`}
+                  className={`flex h-8 items-center gap-1 px-3 text-[12px] font-semibold ${skipped ? "bg-ink text-bg" : "border border-line text-mute"}`}
                 >
                   {skipped && <Check size={13} strokeWidth={3} />} {skipped ? "Skipped" : "Skip"}
                 </button>
@@ -143,7 +143,7 @@ export function FoodDay({ view, saved }: { view: DayView; saved: Saved[] }) {
                       <div className="truncate text-[14px]">{m.title}</div>
                       <div className="tabular text-[12px] text-mute">{m.kcal} kcal · P {m.protein_g} · C {m.carbs_g} · F {m.fat_g} · Fi {m.fibre_g}</div>
                     </Link>
-                    <button aria-label={`Remove ${m.title}`} disabled={pending} onClick={() => run(() => removeMeal(m.id, view.day))} className="flex h-8 w-8 items-center justify-center rounded-full text-mute active:bg-raised">
+                    <button aria-label={`Remove ${m.title}`} disabled={pending} onClick={() => run(() => removeMeal(m.id, view.day))} className="flex h-8 w-8 items-center justify-center text-mute active:bg-raised">
                       <X size={16} />
                     </button>
                   </li>

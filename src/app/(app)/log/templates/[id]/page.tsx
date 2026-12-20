@@ -69,7 +69,7 @@ export default async function TemplatePage({ params }: { params: Promise<{ id: s
                     </div>
                   </div>
                   {goal != null || e.exercise.goal_reps != null ? (
-                    <span className="flex shrink-0 items-center gap-1 rounded-full bg-accent/12 px-2.5 py-1 text-[12px] font-semibold text-accent">
+                    <span className="flex shrink-0 items-center gap-1 bg-accent/12 px-2.5 py-1 text-[12px] font-semibold text-accent">
                       <Target size={13} />
                       {goal != null ? kg(goal) : ""}
                       {e.exercise.goal_reps != null ? ` × ${e.exercise.goal_reps}` : ""}

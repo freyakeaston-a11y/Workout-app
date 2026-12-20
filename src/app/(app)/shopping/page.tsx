@@ -24,7 +24,7 @@ export default async function ShoppingPage({ searchParams }: { searchParams: Pro
           <h1 className="font-display text-[26px] leading-tight font-bold">Shopping</h1>
           <div className="text-[12px] text-mute">Week of {fmt(weekStart)} · {shop.left} to get</div>
         </div>
-        <Link href="/meals/settings" aria-label="Edit check we have list" className="flex h-10 w-10 items-center justify-center rounded-full bg-raised"><Settings size={18} /></Link>
+        <Link href="/meals/settings" aria-label="Edit check we have list" className="flex h-10 w-10 items-center justify-center bg-raised"><Settings size={18} /></Link>
       </header>
       <div className="space-y-4 px-4 pb-8">
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-raised p-1 text-center text-[13px] font-semibold">

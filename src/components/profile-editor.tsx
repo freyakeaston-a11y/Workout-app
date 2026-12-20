@@ -33,7 +33,7 @@ export function ProfileEditor({ name, username, avatarUrl, seed }: { name: strin
       />
       <button aria-label="Change photo" onClick={() => file.current?.click()} className="relative shrink-0">
         <Avatar name={n || "?"} url={preview} size={76} seed={seed} />
-        <span className="absolute -right-1 -bottom-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-bg bg-raised"><Camera size={14} /></span>
+        <span className="absolute -right-1 -bottom-1 flex h-7 w-7 items-center justify-center border-2 border-bg bg-raised"><Camera size={14} /></span>
       </button>
       {editing ? (
         <form

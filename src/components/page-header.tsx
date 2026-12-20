@@ -5,7 +5,7 @@ export function PageHeader({ title, back, right }: { title: string; back?: strin
   return (
     <header className="sticky top-0 z-30 flex items-center gap-2 bg-bg/85 px-4 pt-3 pb-3 backdrop-blur-xl">
       {back && (
-        <Link href={back} aria-label="Back" className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-mute active:bg-raised">
+        <Link href={back} aria-label="Back" className="-ml-2 flex h-10 w-10 items-center justify-center text-mute active:bg-raised">
           <ChevronLeft size={24} />
         </Link>
       )}

@@ -113,6 +113,14 @@ export async function setGoalStatus(id: string, status: "open" | "on_track" | "d
   refresh();
 }
 
+/** Which bigger goal this one is part of (shown as a small tag on Me). null clears it. */
+export async function setGoalParent(id: string, parentId: string | null) {
+  const { supabase, user } = await requireUser();
+  if (parentId === id) return;
+  await supabase.from("goals").update({ parent_id: parentId }).eq("id", id).eq("user_id", user.id);
+  refresh();
+}
+
 export async function renameGoal(id: string, title: string) {
   const t = title.trim().slice(0, 200);
   if (!t) return;

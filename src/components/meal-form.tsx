@@ -99,9 +99,9 @@ export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], frien
         });
       }}
     >
-      <div className="grid grid-cols-4 gap-1 rounded-full bg-raised p-1">
+      <div className="grid grid-cols-4 gap-1 bg-raised p-1">
         {SLOTS.map((s) => (
-          <button key={s} type="button" onClick={() => setSlot(s)} className={`h-10 rounded-full text-[13px] font-semibold capitalize ${slot === s ? "bg-meal text-bg" : "text-mute"}`}>
+          <button key={s} type="button" onClick={() => setSlot(s)} className={`h-10 text-[13px] font-semibold capitalize ${slot === s ? "bg-meal text-bg" : "text-mute"}`}>
             {s}
           </button>
         ))}
@@ -144,7 +144,7 @@ export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], frien
             type="button"
             onClick={estimate}
             disabled={estimating || (!photo.file && !title.trim() && !notes.trim())}
-            className="flex h-9 items-center gap-1.5 rounded-full bg-meal/15 px-3 text-[13px] font-semibold text-meal disabled:opacity-40"
+            className="flex h-9 items-center gap-1.5 bg-meal/15 px-3 text-[13px] font-semibold text-meal disabled:opacity-40"
           >
             <Sparkles size={15} /> {estimating ? "Estimating…" : "Estimate for me"}
           </button>
@@ -177,7 +177,7 @@ export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], frien
                   setSavedMsg("error" in r && r.error ? r.error : "Saved to your meals");
                 })
               }
-              className="flex h-8 items-center gap-1.5 rounded-full border border-line px-3 text-[12px] font-semibold text-mute disabled:opacity-50"
+              className="flex h-8 items-center gap-1.5 border border-line px-3 text-[12px] font-semibold text-mute disabled:opacity-50"
             >
               {savedMsg?.startsWith("Saved") ? <Check size={14} className="text-accent" /> : <BookmarkPlus size={14} />}
               {savingMeal ? "Saving…" : savedMsg?.startsWith("Saved") ? "Saved to your meals" : "Save to my meals"}

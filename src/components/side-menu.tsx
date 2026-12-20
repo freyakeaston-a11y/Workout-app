@@ -27,7 +27,7 @@ export function SideMenu() {
   useEffect(() => setOpen(false), [path]);
   return (
     <>
-      <button aria-label="Menu" onClick={() => setOpen(true)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-raised">
+      <button aria-label="Menu" onClick={() => setOpen(true)} className="flex h-11 w-11 shrink-0 items-center justify-center border border-line bg-card">
         <Menu size={20} />
       </button>
       {/* Rendered on <body>: inside the blurred sticky header, "fixed" would be clipped to the header's box. */}

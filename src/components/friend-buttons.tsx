@@ -10,12 +10,12 @@ export function FollowButton({ username, state, followeeId, label = "Follow" }: 
   // Follows are instant now; an old "pending" row reads as following.
   if (s === "pending")
     return (
-      <button className="h-9 rounded-full bg-raised px-4 text-[13px] font-semibold text-mute" disabled={pending || !followeeId} onClick={() => followeeId && start(async () => { await unfollow(followeeId); setS("none"); })}>
+      <button className="h-9 bg-raised px-4 text-[13px] font-semibold text-mute" disabled={pending || !followeeId} onClick={() => followeeId && start(async () => { await unfollow(followeeId); setS("none"); })}>
         {followeeId ? "Cancel" : "Requested"}
       </button>
     );
   return (
-    <button className="h-9 rounded-full bg-accent px-4 text-[13px] font-bold text-accent-ink" disabled={pending} onClick={() => start(async () => { const r = await sendFollowRequest(username); if (r.ok) setS("accepted"); })}>
+    <button className="h-9 bg-accent px-4 text-[13px] font-bold text-accent-ink" disabled={pending} onClick={() => start(async () => { const r = await sendFollowRequest(username); if (r.ok) setS("accepted"); })}>
       {label}
     </button>
   );
@@ -25,8 +25,8 @@ export function RequestButtons({ followerId }: { followerId: string }) {
   const [pending, start] = useTransition();
   return (
     <div className="flex gap-2">
-      <button aria-label="Decline" disabled={pending} onClick={() => start(() => respondToRequest(followerId, false))} className="flex h-10 w-10 items-center justify-center rounded-full bg-raised text-mute"><X size={18} /></button>
-      <button aria-label="Accept" disabled={pending} onClick={() => start(() => respondToRequest(followerId, true))} className="flex h-10 items-center gap-1 rounded-full bg-accent px-4 text-[13px] font-bold text-accent-ink"><Check size={16} /> Accept</button>
+      <button aria-label="Decline" disabled={pending} onClick={() => start(() => respondToRequest(followerId, false))} className="flex h-10 w-10 items-center justify-center bg-raised text-mute"><X size={18} /></button>
+      <button aria-label="Accept" disabled={pending} onClick={() => start(() => respondToRequest(followerId, true))} className="flex h-10 items-center gap-1 bg-accent px-4 text-[13px] font-bold text-accent-ink"><Check size={16} /> Accept</button>
     </div>
   );
 }
@@ -39,7 +39,7 @@ export function NotifyBell({ followeeId, on }: { followeeId: string; on: boolean
       aria-label={v ? "Turn off notifications" : "Turn on notifications"}
       aria-pressed={v}
       onClick={() => { setV(!v); start(() => setNotify(followeeId, !v)); }}
-      className={`flex h-10 w-10 items-center justify-center rounded-full ${v ? "bg-accent text-accent-ink" : "bg-raised text-mute"}`}
+      className={`flex h-10 w-10 items-center justify-center ${v ? "bg-accent text-accent-ink" : "bg-raised text-mute"}`}
     >
       {v ? <Bell size={18} /> : <BellOff size={18} />}
     </button>
@@ -50,7 +50,7 @@ export function RemoveFollowerButton({ followerId }: { followerId: string }) {
   const [confirm, setConfirm] = useState(false);
   const [pending, start] = useTransition();
   return (
-    <button disabled={pending} onClick={() => (confirm ? start(() => removeFollower(followerId)) : setConfirm(true))} className="h-9 rounded-full bg-raised px-3 text-[13px] font-semibold text-mute">
+    <button disabled={pending} onClick={() => (confirm ? start(() => removeFollower(followerId)) : setConfirm(true))} className="h-9 bg-raised px-3 text-[13px] font-semibold text-mute">
       {confirm ? "Remove?" : "Remove"}
     </button>
   );

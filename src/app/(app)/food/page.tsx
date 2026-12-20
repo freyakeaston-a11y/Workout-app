@@ -32,10 +32,10 @@ export default async function FoodPage({ searchParams }: { searchParams: Promise
       <PageHeader title="Food" back="/log" />
       <div className="space-y-4 px-4 pb-8">
         <div className="flex items-center justify-between">
-          <Link href={`/food?day=${addDays(day, -1)}`} aria-label="Previous day" className="flex h-10 w-10 items-center justify-center rounded-full bg-raised"><ChevronLeft size={20} /></Link>
+          <Link href={`/food?day=${addDays(day, -1)}`} aria-label="Previous day" className="flex h-10 w-10 items-center justify-center bg-raised"><ChevronLeft size={20} /></Link>
           <span className="font-display text-[18px] font-bold">{label(day, todayKey)}</span>
           {day < maxDay ? (
-            <Link href={`/food?day=${addDays(day, 1)}`} aria-label="Next day" className="flex h-10 w-10 items-center justify-center rounded-full bg-raised"><ChevronRight size={20} /></Link>
+            <Link href={`/food?day=${addDays(day, 1)}`} aria-label="Next day" className="flex h-10 w-10 items-center justify-center bg-raised"><ChevronRight size={20} /></Link>
           ) : (
             <span className="h-10 w-10" />
           )}

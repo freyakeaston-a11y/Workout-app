@@ -47,7 +47,7 @@ export function ScheduleEditor({ items, today, done, templates }: { items: Sched
                     </span>
                   );
                 })}
-                <button aria-label={`Add to ${d}`} onClick={() => setPickerDay(day)} className="flex h-9 w-9 items-center justify-center rounded-full border border-dashed border-line text-mute">
+                <button aria-label={`Add to ${d}`} onClick={() => setPickerDay(day)} className="flex h-9 w-9 items-center justify-center border border-dashed border-line text-mute">
                   <Plus size={16} />
                 </button>
               </div>
@@ -63,7 +63,7 @@ export function ScheduleEditor({ items, today, done, templates }: { items: Sched
             {templates.length > 0 && <div className="mb-2 text-[12px] text-mute">Your workouts</div>}
             <div className="mb-4 flex flex-wrap gap-2">
               {templates.map((t) => (
-                <button key={t.id} onClick={() => add("workout", t.id)} className="h-11 rounded-full bg-raised px-4 text-[15px] font-semibold">
+                <button key={t.id} onClick={() => add("workout", t.id)} className="h-11 bg-raised px-4 text-[15px] font-semibold">
                   {t.name}
                 </button>
               ))}

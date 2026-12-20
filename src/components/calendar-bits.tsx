@@ -10,16 +10,16 @@ export function SlotRow({ start, label, time, urgent, kept, why, compact }: { st
   const [gone, setGone] = useState(false);
   if (gone) return null;
   return (
-    <div className={`flex items-center gap-2.5 rounded-lg px-3 py-2 ${urgent ? "bg-[#f59e0b]/12" : "bg-accent/10"}`}>
-      <span className={`h-2 w-2 shrink-0 rounded-full ${urgent ? "bg-[#f59e0b]" : "bg-accent"}`} />
+    <div className={`flex items-center gap-2.5 rounded-lg px-3 py-2 ${urgent ? "bg-[#c98a3d]/12" : "bg-accent/10"}`}>
+      <span className={`h-2 w-2 shrink-0 rounded-full ${urgent ? "bg-[#c98a3d]" : "bg-accent"}`} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-[14px] font-semibold">
-          {label} <span className={`font-normal ${urgent ? "text-[#f59e0b]" : "text-accent"}`}>· {urgent ? "urgent" : "suggested"}{kept ? " · kept" : ""}</span>
+          {label} <span className={`font-normal ${urgent ? "text-[#c98a3d]" : "text-accent"}`}>· {urgent ? "urgent" : "suggested"}{kept ? " · kept" : ""}</span>
         </div>
         <div className="truncate text-[12px] text-mute">{time}{compact ? "" : ` · ${why}`}</div>
       </div>
       {!kept && (
-        <button aria-label="Keep" disabled={pending} onClick={() => go(() => markSlot(start, "kept").then(() => undefined))} className="flex h-8 w-8 items-center justify-center rounded-full bg-raised text-accent">
+        <button aria-label="Keep" disabled={pending} onClick={() => go(() => markSlot(start, "kept").then(() => undefined))} className="flex h-8 w-8 items-center justify-center bg-raised text-accent">
           <Check size={15} />
         </button>
       )}
@@ -27,7 +27,7 @@ export function SlotRow({ start, label, time, urgent, kept, why, compact }: { st
         aria-label={kept ? "Remove" : "Dismiss"}
         disabled={pending}
         onClick={() => go(async () => { setGone(true); await markSlot(start, "dismissed"); })}
-        className="flex h-8 w-8 items-center justify-center rounded-full bg-raised text-mute"
+        className="flex h-8 w-8 items-center justify-center bg-raised text-mute"
       >
         <X size={15} />
       </button>

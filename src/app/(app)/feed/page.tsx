@@ -38,10 +38,10 @@ export default async function FeedPage() {
         <span className="font-display text-[28px] font-bold tracking-tight">
           Pulse<span className="text-accent">.</span>
         </span>
-        <Link href="/notifications" aria-label="Notifications" className="relative flex h-11 w-11 items-center justify-center rounded-full bg-raised">
+        <Link href="/notifications" aria-label="Notifications" className="relative flex h-11 w-11 items-center justify-center bg-raised">
           <Bell size={20} />
           {!!unread?.length && (
-            <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-[11px] font-bold text-accent-ink">
+            <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center bg-accent px-1 text-[11px] font-bold text-accent-ink">
               {unread.length >= 20 ? "20+" : unread.length}
             </span>
           )}
@@ -74,7 +74,7 @@ export default async function FeedPage() {
             );
           })}
           <Link href="/friends" className="flex w-[84px] shrink-0 flex-col items-center gap-1.5 text-center">
-            <span className="flex h-[68px] w-[68px] items-center justify-center rounded-full border border-dashed border-line text-mute">
+            <span className="flex h-[68px] w-[68px] items-center justify-center border border-dashed border-line text-mute">
               <UserPlus size={22} />
             </span>
             <span className="text-[12px] font-semibold text-mute">Add friend</span>

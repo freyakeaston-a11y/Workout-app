@@ -10,9 +10,9 @@ export type Feeling = "good" | "normal" | "tired";
 export type Slot = { start: string; end: string; day: string; urgent: boolean; kept: boolean; why: string };
 
 export const EVENT_KINDS: { key: EventKind; label: string; color: string }[] = [
-  { key: "social", label: "Social", color: "#f472b6" },
-  { key: "travel", label: "Travel", color: "#38bdf8" },
-  { key: "work", label: "Work", color: "#a3a3a3" },
+  { key: "social", label: "Social", color: "#d895a8" },
+  { key: "travel", label: "Travel", color: "#8eaac8" },
+  { key: "work", label: "Work", color: "#b8ab9c" },
   { key: "other", label: "Other", color: "#8b93a7" },
 ];
 export const kindColor = (k: string) => EVENT_KINDS.find((x) => x.key === k)?.color ?? "#8b93a7";

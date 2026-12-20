@@ -63,7 +63,7 @@ export default async function FriendsPage({ searchParams }: { searchParams: Prom
 
         {term && (
           <section className="card px-4 py-2">
-            {searchError ? <p className="py-3 text-[15px] text-red-400">Search failed: {searchError.message}</p> : (results ?? []).length === 0 ? <p className="py-3 text-[15px] text-mute">No one found. Try their username or name, or invite them below.</p> : (
+            {searchError ? <p className="py-3 text-[15px] text-danger">Search failed: {searchError.message}</p> : (results ?? []).length === 0 ? <p className="py-3 text-[15px] text-mute">No one found. Try their username or name, or invite them below.</p> : (
               <ul className="divide-y divide-line">
                 {(results ?? []).map((p) => <Row key={p.id} id={p.id}><FollowButton username={p.username} state={stateOf(p.id)} /></Row>)}
               </ul>

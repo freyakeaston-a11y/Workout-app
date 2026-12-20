@@ -27,7 +27,7 @@ export function Reactions({ activityId, me, reactions }: { activityId: string; m
                 await toggleReaction(activityId, emoji);
               })
             }
-            className={`flex h-10 min-w-10 items-center justify-center gap-1 rounded-full px-2 text-[16px] transition active:scale-90 ${
+            className={`flex h-10 min-w-10 items-center justify-center gap-1 px-2 text-[16px] transition active:scale-90 ${
               mine ? "bg-accent/15 ring-1 ring-accent/50" : count ? "bg-raised" : "opacity-60 grayscale-[40%]"
             }`}
           >

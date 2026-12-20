@@ -30,8 +30,8 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
       <header className="sticky top-0 z-30 flex items-center gap-3 bg-bg/85 px-4 pt-3 pb-3 backdrop-blur-xl">
         <SideMenu />
         <h1 className="font-display flex-1 text-[26px] font-bold">Meals</h1>
-        <Link href="/shopping" aria-label="Shopping list" className="flex h-10 w-10 items-center justify-center rounded-full bg-raised"><ShoppingCart size={18} /></Link>
-        <Link href="/meals/settings" aria-label="Meal settings" className="flex h-10 w-10 items-center justify-center rounded-full bg-raised"><Settings size={18} /></Link>
+        <Link href="/shopping" aria-label="Shopping list" className="flex h-10 w-10 items-center justify-center bg-raised"><ShoppingCart size={18} /></Link>
+        <Link href="/meals/settings" aria-label="Meal settings" className="flex h-10 w-10 items-center justify-center bg-raised"><Settings size={18} /></Link>
       </header>
       <div className="space-y-4 px-4 pb-8">
         {!featureOn(p?.features, "meals") && <FeatureOff feature="meals" text="Meal suggestions are off, so the shopping list won't show on Me at weekends." />}

@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { Check, ChevronDown, Plus, RefreshCw, Shuffle, Sparkles, Trash2, X } from "lucide-react";
+import { addDatedPlan } from "@/app/actions/week";
 import { acceptAll, acceptSuggestion, addShoppingItem, dismissSuggestion, removeShoppingItem, saveMealRules, saveStaples, suggestMeals, swapSuggestion, tickItem } from "@/app/actions/meals";
 import { MACRO_KEYS, PLAN_SLOTS, PRESET_KINDS, RULE_MODES, SLOT_NAME, type MacroSet, type PlanSlot, type PresetKind, type Rules } from "@/lib/meals-core";
 
@@ -27,11 +28,11 @@ export function SuggestionCard({ s, weekStart }: { s: SuggestionView; weekStart:
         </div>
         {!accepted && (
           <>
-            <button aria-label="Another option" disabled={pending} onClick={() => go(async () => { const r = await swapSuggestion(s.day, s.slot, weekStart); if ("note" in r && r.note) setErr(r.note); })} className="flex h-9 w-9 items-center justify-center rounded-full bg-raised text-mute">
+            <button aria-label="Another option" disabled={pending} onClick={() => go(async () => { const r = await swapSuggestion(s.day, s.slot, weekStart); if ("note" in r && r.note) setErr(r.note); })} className="flex h-9 w-9 items-center justify-center bg-raised text-mute">
               <Shuffle size={15} className={pending ? "animate-pulse" : ""} />
             </button>
-            <button aria-label="Dismiss" disabled={pending} onClick={() => go(() => dismissSuggestion(s.day, s.slot))} className="flex h-9 w-9 items-center justify-center rounded-full bg-raised text-mute"><X size={15} /></button>
-            <button aria-label="Plan it" disabled={pending} onClick={() => go(async () => { const r = await acceptSuggestion(s.day, s.slot); if ("error" in r && r.error) setErr(r.error); })} className="flex h-9 w-9 items-center justify-center rounded-full bg-meal/20 text-meal"><Check size={16} /></button>
+            <button aria-label="Dismiss" disabled={pending} onClick={() => go(() => dismissSuggestion(s.day, s.slot))} className="flex h-9 w-9 items-center justify-center bg-raised text-mute"><X size={15} /></button>
+            <button aria-label="Plan it" disabled={pending} onClick={() => go(async () => { const r = await acceptSuggestion(s.day, s.slot); if ("error" in r && r.error) setErr(r.error); })} className="flex h-9 w-9 items-center justify-center bg-meal/20 text-meal"><Check size={16} /></button>
           </>
         )}
       </div>
@@ -186,5 +187,16 @@ export function ShoppingList({ weekStart, fromMeals, manual, staples }: { weekSt
         <ul className="card divide-y divide-line">{staples.map((i) => <Row key={`${weekStart}s${i.name}`} item={i} onTick={tick("staple", i.name)} />)}</ul>
       </section>
     </div>
+  );
+}
+
+export function AddWorkoutButton({ day, templateId, name }: { day: string; templateId: string; name: string }) {
+  const [pending, go] = useTransition();
+  const [added, setAdded] = useState(false);
+  if (added) return <span className="text-[12px] font-semibold text-accent">Added</span>;
+  return (
+    <button disabled={pending} onClick={() => go(async () => { const r = await addDatedPlan(day, "workout", templateId, name); if (!("error" in r)) setAdded(true); })} className="chip min-h-8 gap-1 px-2.5 text-[12px]">
+      <Plus size={13} /> Add
+    </button>
   );
 }

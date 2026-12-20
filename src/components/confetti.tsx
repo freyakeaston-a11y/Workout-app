@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef } from "react";
 
-const COLORS = ["#5b7cff", "#ff7a45", "#2dd4bf", "#ffc24b", "#ffffff"];
+const COLORS = ["#8eaac8", "#d4977f", "#86b8ae", "#d9bc72", "#ffffff"];
 
 /** Bursts once the first time this post scrolls into view on this phone. */
 export function Confetti({ id, always = false }: { id: string; always?: boolean }) {

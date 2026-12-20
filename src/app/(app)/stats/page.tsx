@@ -96,7 +96,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
             <ul className="space-y-2">
               {insights.slice(0, 12).map((x) => (
                 <li key={x.key} className="card flex gap-3 p-3.5">
-                  <Lightbulb size={17} className={`mt-0.5 shrink-0 ${x.withRate > x.withoutRate === ["Calm", "Happy", "Focused", "A fun day"].includes(x.output) ? "text-emerald-400" : "text-meal"}`} />
+                  <Lightbulb size={17} className={`mt-0.5 shrink-0 ${x.withRate > x.withoutRate === ["Calm", "Happy", "Focused", "A fun day"].includes(x.output) ? "text-accent" : "text-meal"}`} />
                   <div className="text-[14px]">
                     {x.text}
                     <div className="mt-0.5 text-[11px] text-mute">From {x.n} check-in days. A pattern, not proof of cause.</div>

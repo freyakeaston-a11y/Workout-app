@@ -6,6 +6,7 @@ import { CAL_DEFAULTS, EVENT_KINDS, type CalLink } from "@/lib/calendar-core";
 import { normaliseUrl, syncCalendar } from "@/lib/calendar";
 
 function refresh() {
+  revalidatePath("/plan");
   revalidatePath("/me");
   revalidatePath("/calendar");
   revalidatePath("/calendar/settings");
