@@ -97,14 +97,14 @@ export async function addScheduleItem(weekday: number, kind: string, templateId:
   if (weekday < 0 || weekday > 6) return;
   await supabase.from("schedule_items").insert({ user_id: user.id, weekday, kind, template_id: templateId, label: label.trim().slice(0, 40) || null });
   revalidatePath("/schedule");
-  revalidatePath("/");
+  revalidatePath("/feed");
 }
 
 export async function removeScheduleItem(id: string) {
   const { supabase, user } = await requireUser();
   await supabase.from("schedule_items").delete().eq("id", id).eq("user_id", user.id);
   revalidatePath("/schedule");
-  revalidatePath("/");
+  revalidatePath("/feed");
 }
 
 export async function saveHealthManual(day: string, input: { sleep_minutes: number | null; sleep_score: number | null; bedtime: string | null; steps: number | null }) {
@@ -113,7 +113,7 @@ export async function saveHealthManual(day: string, input: { sleep_minutes: numb
   await supabase.from("daily_health").upsert({ user_id: user.id, day, ...input, source: "manual", updated_at: new Date().toISOString() });
   revalidatePath("/health");
   revalidatePath("/me");
-  revalidatePath("/");
+  revalidatePath("/feed");
 }
 
 export async function setMuscleGroup(id: string, group: string) {

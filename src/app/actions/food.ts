@@ -15,7 +15,7 @@ const n = (v: unknown) => (v === null || v === undefined || v === "" || isNaN(Nu
 function refresh() {
   revalidatePath("/food");
   revalidatePath("/me");
-  revalidatePath("/");
+  revalidatePath("/feed");
 }
 
 export async function saveTargets(t: { kcal: unknown; protein_g: unknown; carbs_g: unknown; fat_g: unknown; fibre_g?: unknown }) {

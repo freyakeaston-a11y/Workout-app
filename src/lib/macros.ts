@@ -210,4 +210,6 @@ export async function housekeeping(userId: string, offset: number) {
   // Days planned ahead post the morning after.
   const today = dayKeyOf(new Date(), offset);
   await maybePostDay(admin, userId, addDays(today, -1), offset).catch(() => null);
+  const { plannerJobs } = await import("@/lib/planner-jobs");
+  await plannerJobs(userId, offset).catch(() => null);
 }

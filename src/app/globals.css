@@ -50,6 +50,7 @@ select {
   font-size: 16px; /* stops iOS zooming on focus */
 }
 
+@layer components {
 .field {
   width: 100%;
   background: var(--color-raised);
@@ -65,6 +66,7 @@ select {
 }
 .field::placeholder {
   color: #56627c;
+}
 }
 
 .btn {
@@ -150,5 +152,14 @@ select {
 @media (prefers-reduced-motion: reduce) {
   .rise {
     animation: none;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
   }
 }

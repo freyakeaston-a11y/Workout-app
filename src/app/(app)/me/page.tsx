@@ -1,8 +1,17 @@
 import Link from "next/link";
-import { CalendarPlus, ChevronRight, Dumbbell, Footprints, Moon, Settings, Sparkles, Target, Utensils } from "lucide-react";
+import { CalendarPlus, ChevronRight, Dumbbell, Moon, Sparkles, Target, Utensils } from "lucide-react";
 import { requireUser } from "@/lib/supabase/server";
 import { signPhotos } from "@/lib/photos";
-import { addDays, MAIN_MEALS } from "@/lib/macros";
+import { addDays, MAIN_MEALS, mondayOf } from "@/lib/macros";
+import { SideMenu } from "@/components/side-menu";
+import { CheckinCard } from "@/components/checkin-card";
+import { GoalChips } from "@/components/goal-chips";
+import { WarningCard } from "@/components/warning-card";
+import { ReminderDue } from "@/components/reminder-due";
+import { WeekModePicker } from "@/components/week-mode-picker";
+import { FEATURES, featureOn } from "@/lib/features";
+import { SHARE_KEYS } from "@/lib/privacy";
+import { encouragement, warnings } from "@/lib/coach";
 import { loadScores } from "@/lib/scores";
 import { viewerClock } from "@/lib/time";
 import { hoursMinutes } from "@/lib/format";
@@ -18,21 +27,59 @@ export const dynamic = "force-dynamic";
 const SLOT_LABEL: Record<string, string> = { breakfast: "Breakfast", lunch: "Lunch", dinner: "Dinner", snack: "Snack" };
 const clock = (iso: string, offset: number) => new Date(new Date(iso).getTime() - offset * 60000).toISOString().slice(11, 16);
 
-export default async function MePage() {
+export default async function MePage({ searchParams }: { searchParams: Promise<{ as?: string }> }) {
+  const sp = await searchParams;
   const [{ supabase, user }, { todayKey, weekday, offset, startOfDay }] = await Promise.all([requireUser(), viewerClock()]);
   const yesterday = addDays(todayKey, -1);
-  const [{ data: p }, scores, { data: plans }, { data: done }, { data: water }] = await Promise.all([
-    supabase.from("profiles").select("display_name, avatar_path, glass_sizes, water_goal_ml").eq("id", user.id).single(),
-    loadScores(supabase, user.id, yesterday, 2, offset),
-    supabase.from("schedule_items").select("kind, label, day, template_id, workout_templates(name)").eq("user_id", user.id).eq("weekday", weekday).or(`day.is.null,day.eq.${todayKey}`),
-    supabase.from("activities").select("id, type, title, performed_at").eq("user_id", user.id).in("type", ["workout", "run", "swim", "activity"]).gte("performed_at", startOfDay.toISOString()).order("performed_at"),
-    supabase.from("water_logs").select("id, ml").eq("user_id", user.id).gte("at", startOfDay.toISOString()).order("at"),
+  const monday = mondayOf(todayKey);
+  const first = monday < yesterday ? monday : yesterday;
+  const span = Math.round((new Date(todayKey + "T12:00:00Z").getTime() - new Date(first + "T12:00:00Z").getTime()) / 86400000) + 1;
+
+  // Level 1 people (they share everything with you) can be viewed as they see themselves.
+  const [{ data: myFollows }, { data: me }] = await Promise.all([
+    supabase.from("follows").select("followee_id, share").eq("follower_id", user.id),
+    supabase.from("profiles").select("*").eq("id", user.id).single(),
   ]);
-  const [yest, today] = scores as [(typeof scores)[0], (typeof scores)[0]];
+  const followeeIds = (myFollows ?? []).map((f) => f.followee_id);
+  const { data: followees } = followeeIds.length ? await supabase.from("profiles").select("id, display_name, avatar_path, public_share").in("id", followeeIds) : { data: [] };
+  const level1 = (followees ?? []).filter((fp) => {
+    const share = ((myFollows ?? []).find((f) => f.followee_id === fp.id)?.share as string[] | null) ?? (fp.public_share as string[] | null) ?? [];
+    return SHARE_KEYS.every((k) => share.includes(k.key));
+  });
+  const viewing = sp.as && level1.some((x) => x.id === sp.as) ? sp.as : null;
+  const uid = viewing ?? user.id;
+  const mine = !viewing;
+
+  const [{ data: other }, scores, { data: plans }, { data: done }, { data: water }, { data: modeRow }] = await Promise.all([
+    viewing ? supabase.from("profiles").select("*").eq("id", viewing).single() : Promise.resolve({ data: null }),
+    loadScores(supabase, uid, first, span, offset),
+    supabase.from("schedule_items").select("kind, label, day, template_id, workout_templates(name)").eq("user_id", uid).eq("weekday", weekday).or(`day.is.null,day.eq.${todayKey}`),
+    supabase.from("activities").select("id, type, title, performed_at").eq("user_id", uid).in("type", ["workout", "run", "swim", "activity"]).gte("performed_at", startOfDay.toISOString()).order("performed_at"),
+    mine ? supabase.from("water_logs").select("id, ml").eq("user_id", user.id).gte("at", startOfDay.toISOString()).order("at") : Promise.resolve({ data: [] as { id: string; ml: number }[] }),
+    supabase.from("week_modes").select("*").eq("user_id", uid).eq("week_start", monday).maybeSingle(),
+  ]);
+  const p = viewing ? other : me;
+  const features = me?.features;
+  const yest = scores[scores.length - 2]!;
+  const today = scores[scores.length - 1]!;
+  const weekDays = scores.filter((d) => d.day >= monday);
+  const [{ data: goals }, { data: reminders }] = await Promise.all([
+    mine && featureOn(features, "goals")
+      ? supabase.from("goals").select("id, title, status").eq("user_id", user.id).eq("year", Number(todayKey.slice(0, 4))).eq("month", Number(todayKey.slice(5, 7))).order("position").order("created_at")
+      : Promise.resolve({ data: [] as { id: string; title: string; status: string }[] }),
+    mine && featureOn(features, "reminders") ? supabase.from("life_reminders").select("*").eq("user_id", user.id).order("next_due") : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+  ]);
+  const due = (reminders ?? []).filter((r) => addDays(String(r.next_due), -Number(r.lead_days)) <= todayKey);
+  const warns = mine && featureOn(features, "warnings") ? warnings(weekDays.length ? weekDays : [today], (weekDays.length ? weekDays : [today]).length - 1, (me?.warnings_off as string[]) ?? []) : [];
   const avatar = p?.avatar_path ? ((await signPhotos([p.avatar_path])).get(p.avatar_path) ?? null) : null;
+  const levelAvatars = await signPhotos(level1.map((x) => x.avatar_path));
+  const checkinOn = mine && featureOn(features, "checkin");
+  const inputOptions = (me?.input_options as string[] | null) ?? [];
+  const outputOptions = (me?.output_options as string[] | null) ?? [];
   const hour = new Date(Date.now() - offset * 60000).getUTCHours();
-  const first = (p?.display_name ?? "").split(" ")[0];
-  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const firstName = (p?.display_name ?? "").split(" ")[0];
+  const greeting = viewing ? "Viewing" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const message = encouragement(today, yest, hour, (modeRow?.mode as string | undefined) ?? null);
 
   const plannedWorkouts = (plans ?? []).filter((s) => s.kind !== "rest");
   const rest = (plans ?? []).some((s) => s.kind === "rest");
@@ -43,41 +90,66 @@ export default async function MePage() {
   return (
     <div>
       <header className="sticky top-0 z-30 flex items-center gap-3 bg-bg/85 px-4 pt-3 pb-3 backdrop-blur-xl">
+        <SideMenu />
         <Avatar name={p?.display_name ?? ""} url={avatar} seed={user.id} size={40} />
         <div className="min-w-0 flex-1">
           <div className="text-[12px] text-mute">{greeting}</div>
-          <h1 className="font-display truncate text-[22px] leading-tight font-bold">{first || "You"}</h1>
+          <h1 className="font-display truncate text-[22px] leading-tight font-bold">{firstName || "You"}</h1>
         </div>
-        <Link href="/me/settings" aria-label="Settings" className="flex h-11 w-11 items-center justify-center rounded-full bg-raised">
-          <Settings size={20} />
-        </Link>
+        {level1.length > 0 && (
+          <div className="flex -space-x-2">
+            {level1.slice(0, 3).map((x) => (
+              <Link key={x.id} href={viewing === x.id ? "/me" : `/me?as=${x.id}`} aria-label={viewing === x.id ? "Back to you" : `See ${x.display_name}'s day`} className={`rounded-full ring-2 ${viewing === x.id ? "ring-accent" : "ring-bg"}`}>
+                <Avatar name={x.display_name} url={x.avatar_path ? levelAvatars.get(x.avatar_path) : null} seed={x.id} size={32} />
+              </Link>
+            ))}
+          </div>
+        )}
       </header>
 
       <div className="space-y-4 px-4 pb-8">
-        <ScoreRow label="Yesterday" s={yest} />
-        <ScoreRow label="Today" s={today} />
+        {viewing && (
+          <Link href="/me" className="flex items-center justify-between rounded-xl bg-accent/12 px-3.5 py-2.5 text-[13px] font-semibold text-accent">
+            You&apos;re seeing {p?.display_name?.split(" ")[0]}&apos;s day as they see it <span>Back to you</span>
+          </Link>
+        )}
+        <p className="text-[15px] leading-snug text-ink/90">{message}</p>
 
-        <Link href="/health" className="card flex items-center gap-4 p-4">
-          <div className="grid flex-1 grid-cols-4 gap-2">
-            <div>
-              <div className="flex items-center gap-1 text-[11px] text-mute"><Moon size={12} className="text-accent" /> Sleep</div>
-              <div className="tabular text-[16px] font-bold">{today.detail.sleep_minutes ? hoursMinutes(today.detail.sleep_minutes) : "–"}</div>
+        {(goals ?? []).length > 0 && (
+          <div>
+            <div className="mb-1.5 flex items-baseline justify-between">
+              <span className="text-[12px] font-semibold text-mute">This month</span>
+              <Link href="/goals" className="text-[12px] font-semibold text-accent">Goals</Link>
             </div>
-            <div>
-              <div className="text-[11px] text-mute">Sleep score</div>
-              <div className="tabular text-[16px] font-bold">{today.detail.sleep_score ?? today.scores.sleep ?? "–"}</div>
-            </div>
-            <div>
-              <div className="text-[11px] text-mute">Readiness</div>
-              <div className="tabular text-[16px] font-bold">{today.detail.readiness ?? "–"}</div>
-            </div>
-            <div>
-              <div className="flex items-center gap-1 text-[11px] text-mute"><Footprints size={12} className="text-run" /> Steps</div>
-              <div className="tabular text-[16px] font-bold">{today.detail.steps != null ? today.detail.steps.toLocaleString() : "–"}</div>
-            </div>
+            <GoalChips goals={(goals ?? []) as { id: string; title: string; status: "open" | "on_track" | "done" }[]} />
           </div>
-          <ChevronRight size={20} className="text-mute" />
-        </Link>
+        )}
+
+        {warns.map((w) => <WarningCard key={w.kind} kind={w.kind} text={w.text} />)}
+        {due.map((r) => <ReminderDue key={String(r.id)} id={String(r.id)} title={String(r.title)} due={String(r.next_due)} today={todayKey} />)}
+
+        {checkinOn && !yest.checkin?.done && !yest.paused && (
+          <CheckinCard day={yesterday} title="Fill in yesterday" hint="You missed yesterday's check-in. Quick, while you remember." initial={{ fun: yest.detail.fun, energy: yest.checkin?.energy ?? null, anxiety: yest.checkin?.anxiety ?? null, inputs: yest.checkin?.inputs ?? [], outputs: yest.checkin?.outputs ?? [], done: false }} inputOptions={inputOptions} outputOptions={outputOptions} />
+        )}
+
+        <section className="card grid grid-cols-3 gap-2 p-4">
+          <Link href="/scores?k=sleep" className="block">
+            <div className="flex items-center gap-1 text-[11px] text-mute"><Moon size={12} className="text-accent" /> Sleep</div>
+            <div className="font-display tabular text-[28px] leading-tight font-bold">{today.detail.sleep_score ?? today.scores.sleep ?? "–"}</div>
+            <div className="tabular text-[11px] text-mute">{today.detail.sleep_minutes ? hoursMinutes(today.detail.sleep_minutes) : "no data"}</div>
+          </Link>
+          <Link href="/health" className="block">
+            <div className="text-[11px] text-mute">Readiness</div>
+            <div className="font-display tabular text-[28px] leading-tight font-bold">{today.detail.readiness ?? "–"}</div>
+            <div className="tabular text-[11px] text-mute">{today.detail.steps != null ? `${today.detail.steps.toLocaleString()} steps` : ""}</div>
+          </Link>
+          <div>
+            <div className="text-[11px] text-mute">Energy</div>
+            <div className="font-display tabular text-[28px] leading-tight font-bold">{today.checkin?.energy != null ? ["🪫", "😴", "😐", "⚡", "🚀"][today.checkin.energy - 1] : "–"}</div>
+            <div className="text-[11px] text-mute">{today.checkin?.energy != null ? `${today.checkin.energy} of 5` : checkinOn ? "check in below" : ""}</div>
+          </div>
+        </section>
+
 
         <section className="card p-4">
           <div className="mb-2 flex items-baseline justify-between">
@@ -141,17 +213,53 @@ export default async function MePage() {
           )}
         </section>
 
-        <WaterTracker logs={water ?? []} goal={Number(p?.water_goal_ml) || 2000} glasses={((p?.glass_sizes as number[] | null) ?? [250, 500])} />
+        <ScoreRow label="Yesterday" s={yest} />
+        <ScoreRow label="Today" s={today} />
 
-        {hour < 12 && yest.detail.fun == null && !yest.paused ? (
+        <section className="card space-y-3 p-4">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-[15px] font-bold">Your week</h2>
+            <Link href="/schedule" className="text-[13px] font-semibold text-accent">Open</Link>
+          </div>
+          <div className="grid grid-cols-7 gap-1 text-center">
+            {Array.from({ length: 7 }, (_, i) => {
+              const day = addDays(monday, i);
+              const d = scores.find((x) => x.day === day);
+              const isToday = day === todayKey;
+              return (
+                <div key={day} className={`rounded-lg py-1.5 ${isToday ? "bg-accent/15" : "bg-raised/60"}`}>
+                  <div className={`text-[11px] font-semibold ${isToday ? "text-accent" : "text-mute"}`}>{"MTWTFSS"[i]}</div>
+                  <div className="tabular text-[13px] font-bold">{d && !d.paused ? (d.scores.activity ?? "–") : day > todayKey ? "" : "–"}</div>
+                  <div className="mx-auto mt-0.5 h-1.5 w-1.5 rounded-full" style={{ background: d?.macros.hit ? "var(--color-meal)" : "transparent" }} />
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-mute">Activity score each day; a gold dot means macros on target.</p>
+          {mine && <WeekModePicker weekStart={monday} current={modeRow ? { mode: String(modeRow.mode), reasons: (modeRow.reasons as string[]) ?? [], pause_tracking: !!modeRow.pause_tracking, cycle_day: (modeRow.cycle_day as number | null) ?? null } : null} />}
+        </section>
+
+        {mine && <WaterTracker logs={water ?? []} goal={Number(p?.water_goal_ml) || 2000} glasses={((p?.glass_sizes as number[] | null) ?? [250, 500])} />}
+
+        {checkinOn ? (
+          <CheckinCard day={todayKey} title={hour >= 17 ? "How was today?" : "Check in for today"} initial={{ fun: today.detail.fun, energy: today.checkin?.energy ?? null, anxiety: today.checkin?.anxiety ?? null, inputs: today.checkin?.inputs ?? [], outputs: today.checkin?.outputs ?? [], done: !!today.checkin?.done }} inputOptions={inputOptions} outputOptions={outputOptions} startOpen={hour >= 17} />
+        ) : mine && hour < 12 && yest.detail.fun == null && !yest.paused ? (
           <FunPicker day={yesterday} value={null} label="How was yesterday?" />
-        ) : (
+        ) : mine ? (
           <FunPicker day={todayKey} value={today.detail.fun} label={hour >= 17 ? "How was today?" : "How's today going?"} />
+        ) : null}
+
+        {mine && <IssueLogger day={todayKey} today={todayKey} issues={today.issues} note={today.issue_note} paused={today.paused} />}
+
+        {mine && !FEATURES.some((f) => featureOn(features, f.key)) && (
+          <Link href="/me/settings#features" className="card flex items-center gap-3 p-4">
+            <Sparkles size={18} className="text-accent" />
+            <span className="flex-1 text-[14px]"><span className="font-semibold">More, if you want it:</span> daily check-ins, stats, goals and life reminders. All optional.</span>
+            <ChevronRight size={18} className="text-mute" />
+          </Link>
         )}
 
-        <IssueLogger day={todayKey} today={todayKey} issues={today.issues} note={today.issue_note} paused={today.paused} />
-
-        <div className="grid grid-cols-2 gap-3 pt-2">
+        {mine && <div className="grid grid-cols-2 gap-3 pt-2">
           <Link href="/me/saved" className="card flex flex-col gap-2 p-4 active:scale-[0.98]">
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent/15 text-accent"><Dumbbell size={20} /></span>
             <span className="text-[15px] leading-tight font-bold">Saved Workouts and Meals</span>
@@ -160,7 +268,7 @@ export default async function MePage() {
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-meal/15 text-meal"><Target size={20} /></span>
             <span className="text-[15px] leading-tight font-bold">Targets</span>
           </Link>
-        </div>
+        </div>}
       </div>
     </div>
   );

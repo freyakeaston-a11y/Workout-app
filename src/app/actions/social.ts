@@ -38,7 +38,7 @@ export async function toggleReaction(activityId: string, emoji: string) {
       }
     }
   }
-  revalidatePath("/");
+  revalidatePath("/feed");
   revalidatePath(`/activity/${activityId}`);
 }
 
@@ -64,7 +64,7 @@ export async function addComment(activityId: string, body: string) {
     });
   }
   revalidatePath(`/activity/${activityId}`);
-  revalidatePath("/");
+  revalidatePath("/feed");
 }
 
 export async function deleteComment(id: string, activityId: string) {
@@ -83,7 +83,7 @@ export async function sendFollowRequest(username: string) {
   const { data: me } = await supabase.from("profiles").select("display_name, username").eq("id", user.id).single();
   if (!error) await notify({ userIds: [target.id], actorId: user.id, kind: "follow_request", body: `${me?.display_name ?? "Someone"} started following you. Choose what they see on their profile.`, url: me ? `/u/${me.username}` : "/friends" });
   revalidatePath("/friends");
-  revalidatePath("/");
+  revalidatePath("/feed");
   return { ok: true };
 }
 
@@ -97,14 +97,14 @@ export async function respondToRequest(followerId: string, accept: boolean) {
     await supabase.from("follows").delete().eq("follower_id", followerId).eq("followee_id", user.id);
   }
   revalidatePath("/friends");
-  revalidatePath("/");
+  revalidatePath("/feed");
 }
 
 export async function unfollow(followeeId: string) {
   const { supabase, user } = await requireUser();
   await supabase.from("follows").delete().eq("follower_id", user.id).eq("followee_id", followeeId);
   revalidatePath("/friends");
-  revalidatePath("/");
+  revalidatePath("/feed");
 }
 
 export async function removeFollower(followerId: string) {

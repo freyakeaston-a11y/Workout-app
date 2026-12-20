@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Pulse",
     short_name: "Pulse",
     description: "Train together. Workouts, runs, swims and food with your friends.",
-    start_url: "/",
+    start_url: "/me",
     display: "standalone",
     background_color: "#060912",
     theme_color: "#060912",

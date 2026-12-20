@@ -74,7 +74,7 @@ async function finish(
     const extra = levelUps.length ? ` and levelled up: ${levelUps[0]!.label}` : "";
     await notifyFollowers(ctx.user.id, name, ctx.id, `${summary}${extra}`);
   }
-  revalidatePath("/");
+  revalidatePath("/feed");
   return { id: ctx.id, levelUps: levelUps.map((l) => l.label), weightUp: levelUps.some((l) => l.kind === "heaviest_weight") };
 }
 
@@ -170,14 +170,14 @@ export async function deleteActivity(id: string) {
     const { count } = await createAdminClient().from("activities").select("id", { count: "exact", head: true }).eq("photo_path", data.photo_path);
     if (!count) await supabase.storage.from("photos").remove([data.photo_path]);
   }
-  revalidatePath("/");
+  revalidatePath("/feed");
   revalidatePath("/food");
 }
 
 export async function setActivityPrivate(id: string, isPrivate: boolean) {
   const { supabase, user } = await requireUser();
   await supabase.from("activities").update({ is_private: isPrivate }).eq("id", id).eq("user_id", user.id);
-  revalidatePath("/");
+  revalidatePath("/feed");
   revalidatePath(`/activity/${id}`);
 }
 
@@ -246,7 +246,7 @@ export async function updateActivity(id: string, input: EditInput): Promise<{ ok
       await maybePostDay(supabase, user.id, dayKeyOf(input.performed_at, offset), offset).catch(() => null);
     }
     revalidatePath(`/activity/${id}`);
-    revalidatePath("/");
+    revalidatePath("/feed");
     revalidatePath("/food");
     revalidatePath("/progress");
     return { ok: true };

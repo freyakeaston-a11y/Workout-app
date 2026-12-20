@@ -26,7 +26,7 @@ export function IssueLogger({ day, today, issues, note, paused }: { day: string;
     <section className="card space-y-3 p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-1.5 text-[15px] font-bold whitespace-nowrap"><HeartCrack size={16} className="text-danger" /> Feeling</h2>
-        <input type="date" max={today} value={d} onChange={(e) => { setD(e.target.value); setMsg(null); }} className="field w-[10.5rem] px-2 py-1.5 text-[14px]" />
+        <input type="date" max={today} value={d} onChange={(e) => { setD(e.target.value); setMsg(null); }} className="field px-2 py-1.5 text-[14px]" style={{ width: 168 }} />
       </div>
       <div className="flex flex-wrap gap-2">
         {ISSUES_LIST.map((i) => {

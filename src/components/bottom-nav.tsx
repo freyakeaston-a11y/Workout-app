@@ -5,7 +5,7 @@ import { CalendarDays, Home, Plus, User, Users } from "lucide-react";
 
 const items = [
   { href: "/me", label: "Me", icon: User },
-  { href: "/", label: "Feed", icon: Home },
+  { href: "/feed", label: "Feed", icon: Home },
   { href: "/log", label: "Log", icon: Plus, primary: true },
   { href: "/schedule", label: "Week", icon: CalendarDays },
   { href: "/friends", label: "Friends", icon: Users },

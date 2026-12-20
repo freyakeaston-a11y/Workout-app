@@ -1,0 +1,30 @@
+"use client";
+import { useOptimistic, useTransition } from "react";
+import { Check } from "lucide-react";
+import { setGoalStatus } from "@/app/actions/planner";
+
+type G = { id: string; title: string; status: "open" | "on_track" | "done" };
+const NEXT: Record<G["status"], G["status"]> = { open: "on_track", on_track: "done", done: "open" };
+
+export const goalTone = (s: G["status"]) =>
+  s === "done" ? "border-emerald-400/70 bg-emerald-400/25 text-emerald-200" : s === "on_track" ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-100/90" : "border-line bg-raised text-mute";
+
+/** This month's goals as small chips. Tap: open, then on track (pale green), then done (green). */
+export function GoalChips({ goals }: { goals: G[] }) {
+  const [, start] = useTransition();
+  const [items, set] = useOptimistic(goals, (cur, ch: { id: string; status: G["status"] }) => cur.map((g) => (g.id === ch.id ? { ...g, status: ch.status } : g)));
+  return (
+    <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4">
+      {items.map((g) => (
+        <button
+          key={g.id}
+          onClick={() => start(async () => { const s = NEXT[g.status]; set({ id: g.id, status: s }); await setGoalStatus(g.id, s); })}
+          className={`flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-[12px] font-semibold ${goalTone(g.status)}`}
+        >
+          {g.status === "done" && <Check size={13} />}
+          {g.title}
+        </button>
+      ))}
+    </div>
+  );
+}

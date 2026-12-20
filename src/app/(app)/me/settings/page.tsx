@@ -10,6 +10,8 @@ import { ChangePassword } from "@/components/change-password";
 import { PrivacyForm } from "@/components/privacy-form";
 import { DeleteAccount } from "@/components/delete-account";
 import { DEFAULT_PUBLIC } from "@/lib/privacy";
+import { FeaturesForm, OptionsForm } from "@/components/features-form";
+import { featureOn } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,12 @@ export default async function SettingsPage() {
       <PageHeader title="Settings" back="/me" right={<Link href="/me/posts" className="flex h-9 items-center gap-1.5 rounded-full bg-raised px-3 text-[13px] font-semibold"><List size={15} /> My posts</Link>} />
       <div className="space-y-8 px-4 pb-8">
         <ProfileEditor name={p?.display_name ?? ""} username={p?.username ?? ""} avatarUrl={avatar} seed={user.id} />
+
+        <section id="features" className="scroll-mt-20 space-y-2.5">
+          <h2 className="font-display text-[18px] font-bold">Optional features</h2>
+          <FeaturesForm features={(p?.features as Record<string, boolean> | null) ?? {}} warningsOff={(p?.warnings_off as string[] | null) ?? []} />
+          {featureOn(p?.features, "checkin") && <OptionsForm inputs={(p?.input_options as string[] | null) ?? []} outputs={(p?.output_options as string[] | null) ?? []} />}
+        </section>
 
         <section className="space-y-2.5">
           <h2 className="font-display text-[18px] font-bold">Privacy</h2>

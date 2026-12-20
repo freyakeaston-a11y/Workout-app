@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { syncHealth } from "@/lib/athletedata";
 import { maybePostLastWeek } from "@/lib/macros";
+import { plannerJobs } from "@/lib/planner-jobs";
 
 export const maxDuration = 300;
 
@@ -22,5 +23,8 @@ export async function GET(req: NextRequest) {
     .or("target_kcal.not.is.null,target_protein_g.not.is.null,target_carbs_g.not.is.null,target_fat_g.not.is.null");
   let weeks = 0;
   for (const p of people ?? []) if (await maybePostLastWeek(p.id, p.tz_offset ?? 0).catch(() => null)) weeks++;
-  return NextResponse.json({ synced: Object.keys(results).length, weeks });
+  // Reminders, missed check-ins and new insights for people who turned those features on.
+  const { data: planners } = await createAdminClient().from("profiles").select("id, tz_offset, features").neq("features", "{}");
+  for (const p of planners ?? []) await plannerJobs(p.id, p.tz_offset ?? 0).catch(() => null);
+  return NextResponse.json({ synced: Object.keys(results).length, weeks, planners: planners?.length ?? 0 });
 }

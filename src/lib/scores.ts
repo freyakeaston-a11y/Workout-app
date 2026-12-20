@@ -25,6 +25,8 @@ export type DayScores = {
   paused: boolean;
   issues: string[];
   issue_note: string | null;
+  mode: string | null;
+  checkin: { energy: number | null; anxiety: number | null; inputs: string[]; outputs: string[]; done: boolean } | null;
   scores: Record<ScoreKey, number | null>;
   detail: { load: number; steps: number | null; water_ml: number; water_goal: number; sleep_minutes: number | null; sleep_score: number | null; readiness: number | null; fun: number | null; sessions: number };
   macros: DayView;
@@ -72,14 +74,15 @@ export async function loadScores(client: SupabaseClient, userId: string, firstDa
   const days = Array.from({ length: n }, (_, i) => addDays(firstDay, i));
   const from = dayRange(days[0]!, offset).start.toISOString();
   const to = dayRange(days[n - 1]!, offset).end.toISOString();
-  const [macros, { data: acts }, { data: device }, { data: health }, { data: water }, { data: logs }, { data: prof }] = await Promise.all([
+  const [macros, { data: acts }, { data: device }, { data: health }, { data: water }, { data: logs }, { data: prof }, { data: modes }] = await Promise.all([
     loadDays(client, userId, firstDay, n, offset),
     client.from("activities").select("type, performed_at, data, workout_sets(count)").eq("user_id", userId).in("type", ["workout", "run", "swim", "activity"]).gte("performed_at", from).lt("performed_at", to),
     client.from("device_workouts").select("started_at, ended_at, avg_hr").eq("user_id", userId).gte("started_at", from).lt("started_at", to),
     client.from("daily_health").select("day, sleep_minutes, sleep_score, readiness_score, efficiency, deep_minutes, steps").eq("user_id", userId).gte("day", days[0]!).lte("day", days[n - 1]!),
     client.from("water_logs").select("at, ml").eq("user_id", userId).gte("at", from).lt("at", to),
-    client.from("day_logs").select("day, fun, paused, issues, issue_note").eq("user_id", userId).gte("day", days[0]!).lte("day", days[n - 1]!),
+    client.from("day_logs").select("*").eq("user_id", userId).gte("day", days[0]!).lte("day", days[n - 1]!),
     client.from("profiles").select("water_goal_ml").eq("id", userId).single(),
+    client.from("week_modes").select("*").eq("user_id", userId).gte("week_start", addDays(days[0]!, -6)).lte("week_start", days[n - 1]!),
   ]);
   const waterGoal = Number(prof?.water_goal_ml) || 2000;
   // Device sessions already attached to a logged entry shouldn't count twice.
@@ -98,7 +101,8 @@ export async function loadScores(client: SupabaseClient, userId: string, firstDa
     const ml = (water ?? []).filter((w) => dayKeyOf(w.at, offset) === day).reduce((n, w) => n + w.ml, 0);
     const log = (logs ?? []).find((l) => l.day === day);
     const fun = log?.fun ?? null;
-    const paused = !!log?.paused;
+    const mode = (modes ?? []).find((m) => m.week_start <= day && day <= addDays(m.week_start, 6));
+    const paused = !!log?.paused || !!(mode?.mode === "under" && mode.pause_tracking);
     const sleep = sleepScoreOf(h);
     const scores: Record<ScoreKey, number | null> = paused
       ? { activity: null, macros: null, sleep: null, hydration: null, fun: null }
@@ -106,7 +110,9 @@ export async function loadScores(client: SupabaseClient, userId: string, firstDa
     return {
       day,
       paused,
-      issues: (log?.issues as string[] | null) ?? [],
+      issues: [...new Set([...((log?.issues as string[] | null) ?? []), ...((mode?.reasons as string[] | null) ?? [])])],
+      mode: (mode?.mode as string | undefined) ?? null,
+      checkin: log ? { energy: log.energy ?? null, anxiety: log.anxiety ?? null, inputs: (log.inputs as string[] | null) ?? [], outputs: (log.outputs as string[] | null) ?? [], done: !!log.checked_in_at } : null,
       issue_note: log?.issue_note ?? null,
       scores,
       detail: { load: Math.round(load), steps, water_ml: ml, water_goal: waterGoal, sleep_minutes: h?.sleep_minutes ?? null, sleep_score: h?.sleep_score ?? null, readiness: h?.readiness_score ?? null, fun, sessions: mine.length + extra.length },

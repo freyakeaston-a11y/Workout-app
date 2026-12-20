@@ -12,6 +12,6 @@ export async function POST() {
   const result = await syncHealth(data.user.id).catch((e: Error) => ({ error: e.message }));
   revalidatePath("/health");
   revalidatePath("/me");
-  revalidatePath("/");
+  revalidatePath("/feed");
   return NextResponse.json(result);
 }
