@@ -26,7 +26,7 @@ export function QuickActivitiesForm({ options, current }: { options: { key: stri
         })}
       </div>
       <div className="flex items-center gap-3">
-        <button type="button" disabled={pending} onClick={() => start(async () => { const r = await saveQuickActivities(picked); setMsg("error" in r && r.error ? r.error : "Saved"); })} className="btn btn-primary px-5">
+        <button type="button" disabled={pending} onClick={() => start(async () => { const r = await saveQuickActivities(picked).catch(() => ({ error: "Couldn't save. Try again." })); setMsg("error" in r && r.error ? r.error : "Saved"); })} className="btn btn-primary px-5">
           {pending ? "Saving…" : "Save"}
         </button>
         {msg && <span className={`flex items-center gap-1 text-[13px] ${msg === "Saved" ? "text-accent" : "text-danger"}`}>{msg === "Saved" && <Check size={14} />}{msg}</span>}

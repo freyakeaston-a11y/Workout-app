@@ -37,8 +37,16 @@ export function GoalForm({ goal, hasPlan }: { goal: HealthGoal; hasPlan: boolean
       setMsg(null);
       router.refresh();
     };
-    if (thenPlan) startPlan(run);
-    else startSave(run);
+    // A failed or timed-out request shows a message here instead of crashing the page.
+    const safe = async () => {
+      try {
+        await run();
+      } catch {
+        setMsg(thenPlan ? "The plan took too long or the connection dropped. Try again: it usually works second time." : "Couldn't save. Check your connection and try again.");
+      }
+    };
+    if (thenPlan) startPlan(safe);
+    else startSave(safe);
   };
   const muscleAim = (g.aims ?? []).some((a) => a === "build_muscle" || a === "strength");
   return (
@@ -111,7 +119,7 @@ function ActionButton({ label, doneLabel, icon, run }: { label: string; doneLabe
       <button
         type="button"
         disabled={pending || done}
-        onClick={() => start(async () => { setErr(null); const r = (await run()) as { error?: string }; if (r?.error) setErr(r.error); else setDone(true); })}
+        onClick={() => start(async () => { setErr(null); try { const r = (await run()) as { error?: string }; if (r?.error) setErr(r.error); else setDone(true); } catch { setErr("Didn't work. Try again."); } })}
         className={`flex h-8 shrink-0 items-center gap-1 px-2.5 text-[12px] font-semibold whitespace-nowrap ${done ? "text-accent" : "border border-line"}`}
       >
         {done ? <Check size={13} /> : pending ? <Loader2 size={13} className="animate-spin" /> : icon} {done ? doneLabel : label}
@@ -137,7 +145,7 @@ export function ReviewButton({ again }: { again: boolean }) {
   const router = useRouter();
   return (
     <div>
-      <button type="button" disabled={pending} onClick={() => start(async () => { setErr(null); const r = await reviewGoal(); if ("error" in r && r.error) setErr(r.error); else router.refresh(); })} className="btn btn-primary w-full">
+      <button type="button" disabled={pending} onClick={() => start(async () => { setErr(null); try { const r = await reviewGoal(); if ("error" in r && r.error) setErr(r.error); else router.refresh(); } catch { setErr("That took too long or the connection dropped. Try again."); } })} className="btn btn-primary w-full">
         {pending && <Loader2 size={17} className="animate-spin" />} {pending ? "Checking your last two weeks…" : again ? "Check again" : "Check my last two weeks"}
       </button>
       {err && <p className="mt-1.5 text-[12px] text-danger">{err}</p>}

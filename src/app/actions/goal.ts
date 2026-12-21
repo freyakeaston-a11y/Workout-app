@@ -81,10 +81,11 @@ export async function makeGoalPlan() {
   try {
     const res = await client().beta.messages.parse({
       model: "claude-opus-5-5",
-      max_tokens: 16000,
+      max_tokens: 12000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      output_config: { effort: "medium", format: betaZodOutputFormat(GoalPlanSchema) },
+      // Low effort keeps the plan to well under a minute; the schema carries the structure.
+      output_config: { effort: "low", format: betaZodOutputFormat(GoalPlanSchema) },
       system:
         "You are a sports dietitian and strength coach. Build a realistic, evidence-based plan for one person from their goal. " +
         "Use metric units. Be specific with numbers. For cholesterol, favour fibre (especially soluble), unsaturated fats and limits on saturated fat. " +

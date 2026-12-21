@@ -98,7 +98,7 @@ function WaterButton({ ml, label, delay, close }: { ml: number; label: string; d
       onClick={() =>
         start(async () => {
           setDone(true);
-          const r = await addWater(ml);
+          const r = await addWater(ml).catch(() => ({ error: "offline" }));
           if ("error" in r && r.error) return setDone(false);
           router.refresh();
           setTimeout(close, 450);

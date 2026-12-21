@@ -28,7 +28,7 @@ export function OwnerMenu({ id, isPrivate, editable = true, meal = false }: { id
             <button
               disabled={saved}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left active:bg-raised"
-              onClick={() => start(async () => { const r = await saveLoggedMeal(id); if (!("error" in r && r.error)) setSaved(true); })}
+              onClick={() => start(async () => { const r = await saveLoggedMeal(id).catch(() => ({ error: "x" })); if (!("error" in r && r.error)) setSaved(true); })}
             >
               {saved ? <Check size={18} className="text-accent" /> : <BookmarkPlus size={18} />} {saved ? "Saved to your meals" : "Save to my meals"}
             </button>

@@ -7,7 +7,7 @@ import { AddWorkoutButton, GoalForm, ReviewButton, SaveGoalMealButton, UseTarget
 
 export const dynamic = "force-dynamic";
 // Making a plan asks Claude and can take a minute.
-export const maxDuration = 180;
+export const maxDuration = 300;
 
 const ago = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "");
 

@@ -22,7 +22,7 @@ export function StepsForm({ day, steps, from }: { day: string; steps: number | n
             e.preventDefault();
             start(async () => {
               setError(null);
-              const r = await setManualSteps(day, value === "" ? null : Number(value));
+              const r = await setManualSteps(day, value === "" ? null : Number(value)).catch(() => ({ error: "Couldn't save. Try again." }));
               if ("error" in r && r.error) return setError(r.error);
               setSaved(true);
             });
@@ -45,7 +45,7 @@ export function SaveMealButton({ id, saved }: { id: string; saved: boolean }) {
   return (
     <button
       disabled={pending}
-      onClick={() => start(async () => { const r = await saveLoggedMeal(id); if (!("error" in r && r.error)) setDone(true); })}
+      onClick={() => start(async () => { const r = await saveLoggedMeal(id).catch(() => ({ error: "x" })); if (!("error" in r && r.error)) setDone(true); })}
       className="flex h-8 shrink-0 items-center gap-1 border border-line px-2.5 text-[12px] font-semibold text-mute"
     >
       <BookmarkPlus size={13} /> {pending ? "Saving…" : "Save"}

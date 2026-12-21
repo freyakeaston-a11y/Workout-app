@@ -15,7 +15,7 @@ export function BattlePicker({ rivals, current }: { rivals: { id: string; name: 
           <button
             key={r.id}
             aria-pressed={on}
-            onClick={() => start(async () => { setPicked(r.id); await setBattleWith(r.id); })}
+            onClick={() => start(async () => { setPicked(r.id); await setBattleWith(r.id).catch(() => null); })}
             className={`flex w-[76px] shrink-0 flex-col items-center gap-1.5 border p-2 ${on ? "border-ink bg-card" : "border-transparent"}`}
           >
             <Avatar name={r.name} url={r.avatar} seed={r.id} size={44} />
