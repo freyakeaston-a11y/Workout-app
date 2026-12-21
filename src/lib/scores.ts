@@ -18,8 +18,8 @@ export const SCORE_COLOR: Record<ScoreKey, string> = {
 export { ISSUES_LIST as ISSUES, issueOf } from "@/lib/issues";
 
 /** Load points: minutes x effort, where 1.0 is a moderate (~6 MET) session. 45 points fills the exercise part of the score. */
-const LOAD_GOAL = 45;
-const STEP_GOAL = 8000;
+export const LOAD_GOAL = 45;
+export const STEP_GOAL = 8000;
 
 export type DayScores = {
   day: string;

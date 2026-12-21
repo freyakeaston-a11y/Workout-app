@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ChevronRight, HeartPulse, List } from "lucide-react";
+import { cookies } from "next/headers";
+import { ChevronRight, HeartPulse, List, Target } from "lucide-react";
 import { requireUser } from "@/lib/supabase/server";
 import { signPhotos } from "@/lib/photos";
 import { PageHeader } from "@/components/page-header";
@@ -12,18 +13,39 @@ import { DeleteAccount } from "@/components/delete-account";
 import { DEFAULT_PUBLIC } from "@/lib/privacy";
 import { FeaturesForm, OptionsForm } from "@/components/features-form";
 import { featureOn } from "@/lib/features";
+import { QuickActivitiesForm } from "@/components/quick-activities-form";
+import { QUICK_ACTIVITY_OPTIONS, QUICK_COOKIE, mySettings, quickOf } from "@/lib/my-settings";
+import { goalSummary, hasGoal } from "@/lib/health-goal";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  const { supabase, user } = await requireUser();
-  const { data: p } = await supabase.from("profiles").select("*").eq("id", user.id).single();
+  const [{ supabase, user }, jar] = await Promise.all([requireUser(), cookies()]);
+  const [{ data: p }, mine] = await Promise.all([supabase.from("profiles").select("*").eq("id", user.id).single(), mySettings(supabase, user.id).catch(() => null)]);
+  const quick = quickOf(jar.get(QUICK_COOKIE)?.value ?? mine?.quick_activities).map((q) => q.key);
   const avatar = p?.avatar_path ? ((await signPhotos([p.avatar_path])).get(p.avatar_path) ?? null) : null;
   return (
     <div>
       <PageHeader title="Settings" back="/me" right={<Link href="/me/posts" className="flex h-9 items-center gap-1.5 bg-raised px-3 text-[13px] font-semibold"><List size={15} /> My posts</Link>} />
       <div className="space-y-8 px-4 pb-8">
         <ProfileEditor name={p?.display_name ?? ""} username={p?.username ?? ""} avatarUrl={avatar} seed={user.id} />
+
+        <section id="goal" className="scroll-mt-20 space-y-2.5">
+          <h2 className="font-display text-[18px] font-bold">Health goal</h2>
+          <Link href="/me/goal" className="card flex items-center gap-3 p-4">
+            <Target size={18} className="text-accent" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold">{mine && hasGoal(mine.health_goal) ? goalSummary(mine.health_goal) : "Set a goal"}</span>
+              <span className="block text-[12px] text-mute">{mine?.goal_plan ? "Plan, targets, workouts and meals for it" : "Lower cholesterol, build glutes, lose fat… get a plan and be judged on it"}</span>
+            </span>
+            <ChevronRight size={18} className="text-mute" />
+          </Link>
+        </section>
+
+        <section id="quick" className="scroll-mt-20 space-y-2.5">
+          <h2 className="font-display text-[18px] font-bold">Quick add buttons</h2>
+          <QuickActivitiesForm options={QUICK_ACTIVITY_OPTIONS.map((o) => ({ key: o.key, label: o.label }))} current={quick} />
+        </section>
 
         <section id="features" className="scroll-mt-20 space-y-2.5">
           <h2 className="font-display text-[18px] font-bold">Optional features</h2>

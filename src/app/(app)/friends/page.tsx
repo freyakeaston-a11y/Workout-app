@@ -11,20 +11,22 @@ import type { Profile } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 export default async function FriendsPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { q } = await searchParams;
-  const { supabase, user } = await requireUser();
-  const { data: follows } = await supabase.from("follows").select("*").or(`follower_id.eq.${user.id},followee_id.eq.${user.id}`);
+  const [{ q }, { supabase, user }] = await Promise.all([searchParams, requireUser()]);
   // People often type a friend's email: match on the part before the @ (usernames start as that).
   const term = (q?.trim().replace(/^@/, "").split("@")[0] ?? "").replace(/[%,()*\\]/g, "");
-  const { data: results, error: searchError } = term
-    ? await supabase.from("profiles").select("id, username, display_name, avatar_path").or(`username.ilike.%${term}%,display_name.ilike.%${term}%`).neq("id", user.id).limit(15)
-    : { data: [] };
+  // The follow list, the search and your own profile load together.
+  const [{ data: follows }, { data: results, error: searchError }, { data: me }] = await Promise.all([
+    supabase.from("follows").select("*").or(`follower_id.eq.${user.id},followee_id.eq.${user.id}`),
+    term
+      ? supabase.from("profiles").select("id, username, display_name, avatar_path").or(`username.ilike.%${term}%,display_name.ilike.%${term}%`).neq("id", user.id).limit(15)
+      : Promise.resolve({ data: [] as Profile[], error: null }),
+    supabase.from("profiles").select("username").eq("id", user.id).single(),
+  ]);
 
   const ids = new Set<string>();
   (follows ?? []).forEach((f) => { ids.add(f.follower_id); ids.add(f.followee_id); });
   ids.delete(user.id);
   const { data: profs } = ids.size ? await supabase.from("profiles").select("id, username, display_name, avatar_path").in("id", [...ids]) : { data: [] };
-  const me = (await supabase.from("profiles").select("username").eq("id", user.id).single()).data;
   const all = [...(profs ?? []), ...(results ?? [])] as Profile[];
   const byId = new Map(all.map((p) => [p.id, p]));
   const avatars = await signPhotos(all.map((p) => p.avatar_path));

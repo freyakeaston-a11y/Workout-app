@@ -13,6 +13,9 @@ function refresh() {
   revalidatePath("/stats");
   revalidatePath("/scores");
   revalidatePath("/schedule");
+  revalidatePath("/hub/water");
+  revalidatePath("/hub/activity");
+  revalidatePath("/battle");
 }
 
 async function patchDay(day: string, patch: Record<string, unknown>) {

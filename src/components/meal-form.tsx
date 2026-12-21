@@ -12,17 +12,19 @@ const SLOTS: MealSlot[] = ["breakfast", "lunch", "dinner", "snack"];
 
 type Saved = { id: string; name: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number; fibre_g?: number };
 
-export function MealForm({ initialSlot, initialWhen, returnTo, saved = [], friends = [], defaultPrivate = false }: { initialSlot: MealSlot; initialWhen?: string; returnTo?: string; saved?: Saved[]; friends?: { id: string; display_name: string }[]; defaultPrivate?: boolean }) {
+export function MealForm({ initialSlot, initialTitle, initialWhen, returnTo, saved = [], friends = [], defaultPrivate = false }: { initialSlot: MealSlot; initialTitle?: string; initialWhen?: string; returnTo?: string; saved?: Saved[]; friends?: { id: string; display_name: string }[]; defaultPrivate?: boolean }) {
   const router = useRouter();
   const [slot, setSlot] = useState<MealSlot>(initialSlot);
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialTitle ?? "");
   const [notes, setNotes] = useState("");
-  const [m, setM] = useState({ kcal: "", protein_g: "", carbs_g: "", fat_g: "", fibre_g: "" });
+  // Opened as "Coffee" (from the + menu) and you have a saved meal by that name: start with it picked.
+  const match = initialTitle ? saved.find((x) => x.name.toLowerCase() === initialTitle.toLowerCase()) : undefined;
+  const [m, setM] = useState(match ? { kcal: String(match.kcal), protein_g: String(match.protein_g), carbs_g: String(match.carbs_g), fat_g: String(match.fat_g), fibre_g: String(match.fibre_g ?? 0) } : { kcal: "", protein_g: "", carbs_g: "", fat_g: "", fibre_g: "" });
   const [estimated, setEstimated] = useState(false);
   const [estimateNote, setEstimateNote] = useState<string | null>(null);
   const [when, setWhen] = useState(() => initialWhen ?? localNow());
   const [isPrivate, setPrivate] = useState(defaultPrivate);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(match?.id ?? null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [savingMeal, startSaving] = useTransition();
   const [shareWith, setShareWith] = useState<string[]>([]);

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CalendarDays, Home, Plus, User, Users } from "lucide-react";
+import { QuickMenu, type QuickItem } from "@/components/quick-menu";
 
 const items = [
   { href: "/me", label: "Me", icon: User },
@@ -11,7 +12,7 @@ const items = [
   { href: "/friends", label: "Friends", icon: Users },
 ];
 
-export function BottomNav() {
+export function BottomNav({ quick }: { quick: QuickItem[] }) {
   const path = usePathname();
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/90 backdrop-blur-xl" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
@@ -21,9 +22,7 @@ export function BottomNav() {
           if (primary) {
             return (
               <li key={href}>
-                <Link href={href} aria-label="Log activity" className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent text-accent-ink transition active:scale-95">
-                  <Icon size={24} strokeWidth={2.6} />
-                </Link>
+                <QuickMenu activities={quick} />
               </li>
             );
           }

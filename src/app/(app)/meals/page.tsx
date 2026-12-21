@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Settings, ShoppingCart } from "lucide-react";
+import { Settings } from "lucide-react";
 import { requireUser } from "@/lib/supabase/server";
 import { viewerClock } from "@/lib/time";
 import { addDays, mondayOf } from "@/lib/macros";
@@ -30,16 +30,15 @@ export default async function MealsPage({ searchParams }: { searchParams: Promis
       <header className="sticky top-0 z-30 flex items-center gap-3 bg-bg/85 px-4 pt-3 pb-3 backdrop-blur-xl">
         <SideMenu />
         <h1 className="font-display flex-1 text-[26px] font-bold">Meals</h1>
-        <Link href="/shopping" aria-label="Shopping list" className="flex h-10 w-10 items-center justify-center bg-raised"><ShoppingCart size={18} /></Link>
         <Link href="/meals/settings" aria-label="Meal settings" className="flex h-10 w-10 items-center justify-center bg-raised"><Settings size={18} /></Link>
       </header>
       <div className="space-y-4 px-4 pb-8">
-        {!featureOn(p?.features, "meals") && <FeatureOff feature="meals" text="Meal suggestions are off, so the shopping list won't show on Me at weekends." />}
+        {!featureOn(p?.features, "meals") && <FeatureOff feature="meals" text="Meal suggestions are off. Switch them on to get a week of meal ideas." />}
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-raised p-1 text-center text-[13px] font-semibold">
           <Link href="/meals?w=this" className={`rounded-lg py-2 ${!next ? "bg-card text-ink" : "text-mute"}`}>This week</Link>
           <Link href="/meals?w=next" className={`rounded-lg py-2 ${next ? "bg-card text-ink" : "text-mute"}`}>Next week</Link>
         </div>
-        <p className="text-[13px] text-mute">Suggestions skip meals you&apos;ve already planned. Plans in your calendar at meal times count as eating out, travel days and Staffed weeks use your presets. Tap ✓ to plan a meal; its ingredients go on the shopping list.</p>
+        <p className="text-[13px] text-mute">Suggestions skip meals you&apos;ve already planned. Plans in your calendar at meal times count as eating out, travel days and Staffed weeks use your presets. Tap ✓ to plan a meal.</p>
         <SuggestActions weekStart={weekStart} hasSuggestions={list.length > 0} open={open} />
         {days.map((d) => {
           const ds = list.filter((s) => s.day === d).sort((a, b) => order(a.slot) - order(b.slot));

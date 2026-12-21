@@ -2,47 +2,46 @@ import Link from "next/link";
 import { ChevronRight, Dumbbell } from "lucide-react";
 import { SCORE_COLOR } from "@/lib/scores";
 
-function MiniRing({ value, color, label }: { value: number | null; color: string; label: string }) {
-  const r = 15;
+export type BoxScores = { sleep: number | null; macros: number | null; activity: number | null; hydration: number | null; readiness: number | null; paused: boolean };
+
+function Ring({ value, color, label }: { value: number | null; color: string; label: string }) {
+  const r = 17;
   const c = 2 * Math.PI * r;
   return (
     <div className="flex flex-col items-center gap-1">
-      <div className="relative h-[46px] w-[46px]">
-        <svg viewBox="0 0 38 38" className="h-full w-full -rotate-90">
-          <circle cx="19" cy="19" r={r} fill="none" stroke="var(--color-line)" strokeWidth="4" />
-          {value != null && <circle cx="19" cy="19" r={r} fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(c * value) / 100} ${c}`} />}
+      <div className="relative h-[58px] w-[58px]">
+        <svg viewBox="0 0 42 42" className="h-full w-full -rotate-90">
+          <circle cx="21" cy="21" r={r} fill="none" stroke="var(--color-line)" strokeWidth="3.5" />
+          {value != null && <circle cx="21" cy="21" r={r} fill="none" stroke={color} strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${(c * value) / 100} ${c}`} />}
         </svg>
-        <span className="tabular absolute inset-0 flex items-center justify-center text-[13px] font-bold">{value ?? "–"}</span>
+        <span className="tabular font-display absolute inset-0 flex items-center justify-center text-[19px] font-bold">{value ?? "–"}</span>
       </div>
-      <span className="text-[11px] text-mute">{label}</span>
+      <span className="text-[11px] font-semibold text-mute">{label}</span>
     </div>
   );
 }
 
-export type BoxScores = { sleep: number | null; macros: number | null; activity: number | null; hydration: number | null; readiness: number | null; paused: boolean };
-
-/** Square box: today's sleep, macros, activity and hydration. */
-export function TodayScoresBox({ s }: { s: BoxScores }) {
+/** Today's four scores in a row; tap for the health summary. */
+export function ScoreRings({ s }: { s: BoxScores }) {
   return (
-    <div className="flex flex-col gap-2">
-      <Link href="/summary" className="card flex h-[236px] flex-col overflow-hidden p-3">
-        <div className="flex items-baseline justify-between">
-          <span className="text-[13px] font-bold">Today</span>
-          {s.readiness != null && <span className="tabular text-[11px] text-mute">Ready {s.readiness}</span>}
+    <Link href="/summary" className="card block px-2 pt-3 pb-2.5">
+      <div className="mb-1.5 flex items-baseline justify-between px-2">
+        <span className="text-[13px] font-bold">Today</span>
+        <span className="flex items-center gap-1 text-[11px] text-mute">
+          {s.readiness != null && <span className="tabular">Readiness {s.readiness} ·</span>} Health summary <ChevronRight size={12} />
+        </span>
+      </div>
+      {s.paused ? (
+        <p className="py-5 text-center text-[13px] text-mute">Scores paused today</p>
+      ) : (
+        <div className="grid grid-cols-4">
+          <Ring value={s.sleep} color={SCORE_COLOR.sleep} label="Sleep" />
+          <Ring value={s.macros} color={SCORE_COLOR.macros} label="Macros" />
+          <Ring value={s.activity} color={SCORE_COLOR.activity} label="Activity" />
+          <Ring value={s.hydration} color={SCORE_COLOR.hydration} label="Water" />
         </div>
-        {s.paused ? (
-          <p className="m-auto text-center text-[12px] text-mute">Scores paused today</p>
-        ) : (
-          <div className="grid flex-1 grid-cols-2 place-items-center">
-            <MiniRing value={s.sleep} color={SCORE_COLOR.sleep} label="Sleep" />
-            <MiniRing value={s.macros} color={SCORE_COLOR.macros} label="Macros" />
-            <MiniRing value={s.activity} color={SCORE_COLOR.activity} label="Activity" />
-            <MiniRing value={s.hydration} color={SCORE_COLOR.hydration} label="Water" />
-          </div>
-        )}
-      </Link>
-      <Link href="/summary" className="flex h-10 items-center justify-center gap-1 rounded-xl bg-raised text-[13px] font-semibold">Health summary <ChevronRight size={15} /></Link>
-    </div>
+      )}
+    </Link>
   );
 }
 

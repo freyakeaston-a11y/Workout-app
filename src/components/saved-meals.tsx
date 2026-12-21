@@ -36,7 +36,7 @@ export function SavedMeals({ meals }: { meals: Meal[] }) {
         ))}
       </div>
       <label className="block text-[11px] text-mute">
-        Ingredients for one portion, one per line (for the shopping list)
+        Ingredients for one portion, one per line
         <textarea rows={3} className="field mt-1 text-[13px]" value={f.ingredients} onChange={(e) => setF({ ...f, ingredients: e.target.value })} placeholder={"200g chicken breast\n1 sweet potato\nSpinach"} />
       </label>
       {error && <p className="text-[13px] text-danger">{error}</p>}

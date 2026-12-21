@@ -9,8 +9,8 @@ import type { MealSlot } from "@/lib/types";
 const SLOTS = ["breakfast", "lunch", "dinner", "snack"];
 const HOUR: Record<string, string> = { breakfast: "08:00", lunch: "13:00", dinner: "19:00", snack: "16:00" };
 
-export default async function MealPage({ searchParams }: { searchParams: Promise<{ slot?: string; day?: string }> }) {
-  const { slot, day } = await searchParams;
+export default async function MealPage({ searchParams }: { searchParams: Promise<{ slot?: string; day?: string; title?: string }> }) {
+  const { slot, day, title } = await searchParams;
   const s = (SLOTS.includes(slot ?? "") ? slot : "lunch") as MealSlot;
   const [{ todayKey }, { supabase, user }] = await Promise.all([viewerClock(), requireUser()]);
   const friendsP = friendsOf(supabase, user.id);
@@ -19,7 +19,7 @@ export default async function MealPage({ searchParams }: { searchParams: Promise
   return (
     <div>
       <PageHeader title="Log food" back={day ? `/food?day=${day}` : "/food"} />
-      <MealForm initialSlot={s} initialWhen={otherDay ? `${otherDay}T${HOUR[s]}` : undefined} saved={saved ?? []} friends={await friendsP} returnTo={day ? `/food?day=${day}` : "/food"} defaultPrivate={await startsPrivate(supabase, user.id, "meal")} />
+      <MealForm initialSlot={s} initialTitle={title?.slice(0, 80)} initialWhen={otherDay ? `${otherDay}T${HOUR[s]}` : undefined} saved={saved ?? []} friends={await friendsP} returnTo={day ? `/food?day=${day}` : "/food"} defaultPrivate={await startsPrivate(supabase, user.id, "meal")} />
     </div>
   );
 }

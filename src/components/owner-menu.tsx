@@ -2,11 +2,13 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Lock, MoreHorizontal, Pencil, Trash2, Unlock } from "lucide-react";
+import { BookmarkPlus, Check, Lock, MoreHorizontal, Pencil, Trash2, Unlock } from "lucide-react";
 import { deleteActivity, setActivityPrivate } from "@/app/actions/log";
+import { saveLoggedMeal } from "@/app/actions/goal";
 
-export function OwnerMenu({ id, isPrivate, editable = true }: { id: string; isPrivate: boolean; editable?: boolean }) {
+export function OwnerMenu({ id, isPrivate, editable = true, meal = false }: { id: string; isPrivate: boolean; editable?: boolean; meal?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [, start] = useTransition();
   const router = useRouter();
@@ -21,6 +23,15 @@ export function OwnerMenu({ id, isPrivate, editable = true }: { id: string; isPr
             <Link href={`/activity/${id}/edit`} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left active:bg-raised">
               <Pencil size={18} /> Edit details or date
             </Link>
+          )}
+          {meal && (
+            <button
+              disabled={saved}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left active:bg-raised"
+              onClick={() => start(async () => { const r = await saveLoggedMeal(id); if (!("error" in r && r.error)) setSaved(true); })}
+            >
+              {saved ? <Check size={18} className="text-accent" /> : <BookmarkPlus size={18} />} {saved ? "Saved to your meals" : "Save to my meals"}
+            </button>
           )}
           <button
             className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left active:bg-raised"

@@ -100,7 +100,8 @@ export async function syncIfStale(userId: string, offset: number, maxAgeMin = 60
 }
 
 /** Events, feeling and slots for one person. Works with their own client or the admin client. */
-export async function loadPlanner(client: SupabaseClient, userId: string, offset: number, settingsRaw?: unknown) {
+/** recent: the last 3 days of scores, if the caller already has them (saves a round of queries). */
+export async function loadPlanner(client: SupabaseClient, userId: string, offset: number, settingsRaw?: unknown, recentScores?: Awaited<ReturnType<typeof import("@/lib/scores").loadScores>>) {
   const now = new Date();
   const { loadScores } = await import("@/lib/scores");
   const today = new Date(now.getTime() - offset * 60000).toISOString().slice(0, 10);
@@ -108,7 +109,7 @@ export async function loadPlanner(client: SupabaseClient, userId: string, offset
   const [{ data: evs }, { data: marks }, recent] = await Promise.all([
     client.from("calendar_events").select("title, kind, all_day, start_at, end_at, start_day, end_day").eq("user_id", userId).gte("end_at", new Date(now.getTime() - 2 * 86400000).toISOString()).order("start_at"),
     client.from("self_slots").select("start_at, status").eq("user_id", userId).gte("start_at", new Date(now.getTime() - 86400000).toISOString()),
-    loadScores(client, userId, addDay(today, -2), 3, offset),
+    recentScores ?? loadScores(client, userId, addDay(today, -2), 3, offset),
   ]);
   const readiness = [...recent].reverse().find((d) => d.detail.readiness != null)?.detail.readiness ?? null;
   const energies = recent.map((d) => d.checkin?.energy).filter((x): x is number => x != null);

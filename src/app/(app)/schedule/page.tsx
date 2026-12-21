@@ -23,9 +23,7 @@ const SLOTS = [
 ] as const;
 
 export default async function SchedulePage({ searchParams }: { searchParams: Promise<{ who?: string; w?: string; wk?: string }> }) {
-  const sp = await searchParams;
-  const { supabase, user } = await requireUser();
-  const { weekday, todayKey, offset } = await viewerClock();
+  const [sp, { supabase, user }, { weekday, todayKey, offset }] = await Promise.all([searchParams, requireUser(), viewerClock()]);
   const { ids } = await circle(supabase, user.id);
   const { data: people } = await supabase.from("profiles").select("id, display_name, username").in("id", ids);
   const target = sp.who && ids.includes(sp.who) ? sp.who : user.id;
