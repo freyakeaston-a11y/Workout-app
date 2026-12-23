@@ -82,7 +82,7 @@ async function saveWorkoutImpl(input: Common & {
   template_id?: string | null;
   duration_min?: number | null;
   device?: { started_at: string; kcal: number | null; avg_hr: number | null; source: string | null } | null;
-  exercises: { exercise_id: string; name: string; feel?: "easy" | "doable" | "hard" | null; sets: { reps: number; weight_kg: number }[] }[];
+  exercises: { exercise_id: string; name: string; feel?: "easy" | "doable" | "hard" | null; equipment?: "barbell" | "dumbbell" | null; sets: { reps: number; weight_kg: number }[] }[];
 }) {
   const ctx = await insertActivity(
     "workout",
@@ -102,14 +102,20 @@ async function saveWorkoutImpl(input: Common & {
         exercise_id: e.exercise_id,
         exercise_name: e.name,
         feel: e.feel && ["easy", "doable", "hard"].includes(e.feel) ? e.feel : null,
+        equipment: e.equipment === "barbell" || e.equipment === "dumbbell" ? e.equipment : null,
         set_number: i + 1,
         reps: Math.round(s.reps),
         weight_kg: Math.max(0, s.weight_kg || 0),
       })),
   );
   if (sets.length) {
-    const { error } = await ctx.supabase.from("workout_sets").insert(sets.map((s) => ({ activity_id: s.activity_id, user_id: s.user_id, exercise_id: s.exercise_id, set_number: s.set_number, reps: s.reps, weight_kg: s.weight_kg, feel: s.feel })));
+    const rows = sets.map((s) => ({ activity_id: s.activity_id, user_id: s.user_id, exercise_id: s.exercise_id, set_number: s.set_number, reps: s.reps, weight_kg: s.weight_kg, feel: s.feel, equipment: s.equipment }));
+    let { error } = await ctx.supabase.from("workout_sets").insert(rows);
+    // Before 0013 there's no equipment column: save the sets without it.
+    if (error && /equipment/.test(error.message)) ({ error } = await ctx.supabase.from("workout_sets").insert(rows.map((r) => ({ ...r, equipment: undefined }))));
     if (error) throw new Error(error.message);
+    // Remember barbell or dumbbell for next time.
+    for (const e of input.exercises) if (e.equipment === "barbell" || e.equipment === "dumbbell") await ctx.supabase.from("exercises").update({ equipment: e.equipment }).eq("id", e.exercise_id).eq("user_id", ctx.user.id);
   }
   const ups = await workoutLevelUps(ctx.supabase, ctx.user.id, ctx.id, sets);
   revalidatePath("/log");

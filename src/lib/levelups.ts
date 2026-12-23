@@ -1,4 +1,5 @@
 import "server-only";
+import { defaultEquipment } from "@/lib/equipment";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { duration, kg } from "@/lib/format";
 import type { LevelUp } from "@/lib/types";
@@ -10,22 +11,22 @@ export async function workoutLevelUps(
   supabase: SupabaseClient,
   userId: string,
   activityId: string,
-  sets: { exercise_id: string; exercise_name: string; reps: number; weight_kg: number }[],
+  sets: { exercise_id: string; exercise_name: string; reps: number; weight_kg: number; equipment?: string | null }[],
 ): Promise<NewLevelUp[]> {
   const ids = [...new Set(sets.map((s) => s.exercise_id))];
   if (!ids.length) return [];
-  const { data: prior } = await supabase
-    .from("workout_sets")
-    .select("exercise_id, reps, weight_kg")
-    .eq("user_id", userId)
-    .in("exercise_id", ids)
-    .neq("activity_id", activityId);
+  const q = (cols: string) => supabase.from("workout_sets").select(cols).eq("user_id", userId).in("exercise_id", ids).neq("activity_id", activityId);
+  const first = await q("exercise_id, reps, weight_kg, equipment");
+  const prior = ((first.error ? (await q("exercise_id, reps, weight_kg")).data : first.data) ?? []) as unknown as { exercise_id: string; reps: number; weight_kg: number; equipment?: string | null }[];
   const out: NewLevelUp[] = [];
   for (const id of ids) {
     const mine = sets.filter((s) => s.exercise_id === id && s.reps > 0);
-    const before = (prior ?? []).filter((p) => p.exercise_id === id);
+    const name = mine[0]?.exercise_name ?? "";
+    // Barbell and dumbbell records are kept apart: 24kg dumbbells aren't a drop from a 60kg bar.
+    const eqOf = (e: string | null | undefined) => e ?? defaultEquipment(name);
+    const used = eqOf(mine[0]?.equipment);
+    const before = prior.filter((p) => p.exercise_id === id && eqOf(p.equipment) === used);
     if (!mine.length || !before.length) continue;
-    const name = mine[0]!.exercise_name;
     const best = Math.max(...mine.map((s) => s.weight_kg));
     const prevBest = Math.max(...before.map((p) => Number(p.weight_kg)));
     if (best > prevBest) {

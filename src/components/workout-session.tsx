@@ -9,7 +9,8 @@ import { ensureExercise } from "@/app/actions/plan";
 import { PrivacyToggle } from "@/components/form-bits";
 import { Confetti } from "@/components/confetti";
 import { kg } from "@/lib/format";
-import type { LastTime, Suggestion } from "@/lib/suggest";
+import { suggestNext, type LastTime, type Suggestion } from "@/lib/suggest";
+import { conversionOf, convertWeight, defaultEquipment, equipmentLabel, stepFor, type Equipment } from "@/lib/equipment";
 import type { Feel } from "@/lib/types";
 
 const FEELS: { value: Feel; label: string; glyph: string; hint: string }[] = [
@@ -26,6 +27,10 @@ export type SessionExercise = {
   ref: string | null;
   goal: { weight: number | null; reps: number | null } | null;
   last: LastTime | null;
+  /** What last time's sets were done with (null: no toggle for this exercise). */
+  lastEquipment?: Equipment | null;
+  /** Barbell or dumbbell today; null when the exercise has only one version. */
+  equipment?: Equipment | null;
   suggestion: Suggestion | null;
   feel?: Feel | null;
   sets: SetInput[];
@@ -70,6 +75,18 @@ export function WorkoutSession({
   const [error, setError] = useState<string | null>(null);
 
   const patchEx = (ei: number, fn: (x: SessionExercise) => SessionExercise) => setExercises((xs) => xs.map((x, i) => (i === ei ? fn(x) : x)));
+  // Switch barbell <-> dumbbell: typed weights and the suggestion convert to the other.
+  const switchTo = (ei: number, to: Equipment) =>
+    patchEx(ei, (x) => {
+      if (!x.equipment || x.equipment === to) return x;
+      const from = x.equipment;
+      const conv = (w: string) => (w.trim() && Number(w.replace(",", ".")) > 0 ? String(convertWeight(x.name, Number(w.replace(",", ".")), from, to)) : w);
+      const lastAsNow = x.last && x.lastEquipment ? { ...x.last, sets: x.last.sets.map((st) => ({ ...st, weight: convertWeight(x.name, st.weight, x.lastEquipment!, to) })) } : x.last;
+      const suggestion = lastAsNow ? suggestNext(lastAsNow, stepFor(to)) : x.suggestion;
+      // Sets that held the old suggestion take the new one; anything typed by hand is converted.
+      const fromSugg = x.suggestion?.weight != null ? String(x.suggestion.weight) : null;
+      return { ...x, equipment: to, suggestion, sets: x.sets.map((st) => ({ ...st, weight: fromSugg && st.weight === fromSugg && suggestion?.weight != null ? String(suggestion.weight) : conv(st.weight) })) };
+    });
   const update = (ei: number, si: number, patch: Partial<SetInput>) => patchEx(ei, (x) => ({ ...x, sets: x.sets.map((s, j) => (j === si ? { ...s, ...patch } : s)) }));
 
   if (result) {
@@ -106,10 +123,12 @@ export function WorkoutSession({
           exercise_id: e.exercise_id,
           name: e.name,
           feel: e.feel ?? null,
+          equipment: e.equipment ?? null,
           sets: e.sets
             .map((s, i) => {
               if (!s.done) return { reps: 0, weight_kg: 0 };
-              const prev = e.last?.sets[Math.min(i, (e.last?.sets.length ?? 1) - 1)];
+              const prevRaw = e.last?.sets[Math.min(i, (e.last?.sets.length ?? 1) - 1)];
+              const prev = prevRaw && e.equipment && e.lastEquipment ? { ...prevRaw, weight: convertWeight(e.name, prevRaw.weight, e.lastEquipment, e.equipment) } : prevRaw;
               const weight = s.weight.trim() || (s.done && prev ? String(prev.weight) : "");
               const reps = s.reps.trim() || (s.done && prev ? String(prev.reps) : "");
               return { reps: Number(reps) || 0, weight_kg: Number(weight.replace(",", ".")) || 0 };
@@ -223,6 +242,18 @@ export function WorkoutSession({
               </div>
               <div className="tabular shrink-0 text-[12px] text-mute">{done}/{ex.sets.length} sets</div>
             </div>
+            {ex.equipment && (
+              <div className="mt-2 flex items-center gap-2">
+                <div className="flex border border-line p-0.5 text-[12px] font-semibold" role="group" aria-label="Barbell or dumbbell">
+                  {(["barbell", "dumbbell"] as const).map((eq) => (
+                    <button key={eq} type="button" aria-pressed={ex.equipment === eq} onClick={() => switchTo(ei, eq)} className={`px-3 py-1 capitalize ${ex.equipment === eq ? "bg-ink text-bg" : "text-mute"}`}>
+                      {eq === "dumbbell" ? "Dumbbells" : "Barbell"}
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[11px] text-mute">{ex.equipment === "dumbbell" ? `kg = ${equipmentLabel(ex.name, "dumbbell")}` : "kg = whole bar"}</span>
+              </div>
+            )}
             {ex.goal && (
               <div className="mt-1.5 flex items-center gap-1 text-[12px] font-semibold text-accent">
                 <Target size={12} /> Goal {ex.goal.weight != null ? kg(ex.goal.weight) : ""}
@@ -233,9 +264,20 @@ export function WorkoutSession({
             {ex.last && (
               <div className="mt-2.5 rounded-lg border border-line bg-raised/50 px-2.5 py-2 text-[12.5px] leading-relaxed text-mute">
                 <b className="font-semibold text-ink">Last time ({shortDate(ex.last.when)}):</b> {setsSummary(ex.last.sets)}
+                {ex.lastEquipment && ex.equipment && ex.lastEquipment !== ex.equipment ? ` (${ex.lastEquipment === "dumbbell" ? "dumbbells" : "barbell"})` : ""}
                 {ex.last.feel && (
                   <>
                     {" "}· felt <b className="font-semibold text-ink">{ex.last.feel}</b>
+                  </>
+                )}
+                {ex.lastEquipment && ex.equipment && ex.lastEquipment !== ex.equipment && (
+                  <>
+                    <br />
+                    <span className="text-ink">
+                      With {ex.equipment === "dumbbell" ? "dumbbells" : "a barbell"} that&apos;s about{" "}
+                      <b>{setsSummary(ex.last.sets.map((st) => ({ ...st, weight: convertWeight(ex.name, st.weight, ex.lastEquipment!, ex.equipment!) })))}</b>
+                      {ex.equipment === "dumbbell" ? ` (${equipmentLabel(ex.name, "dumbbell")})` : ""}.
+                    </span>
                   </>
                 )}
                 {ex.suggestion && (
@@ -265,7 +307,7 @@ export function WorkoutSession({
                 return (
                   <div key={si}>
                     <div className="mb-1 text-[11px] tracking-[0.06em] text-mute uppercase">Set {si + 1}</div>
-                    <input className="field tabular mb-1.5 px-2 py-2 text-[14px]" inputMode="decimal" value={s.weight} placeholder={prev && prev.weight > 0 ? `${prev.weight} kg` : "kg"} onChange={(e) => update(ei, si, { weight: e.target.value })} aria-label={`${ex.name} set ${si + 1} weight in kg`} />
+                    <input className="field tabular mb-1.5 px-2 py-2 text-[14px]" inputMode="decimal" value={s.weight} placeholder={ex.equipment === "dumbbell" ? "kg each" : prev && prev.weight > 0 && (!ex.lastEquipment || ex.lastEquipment === ex.equipment) ? `${prev.weight} kg` : "kg"} onChange={(e) => update(ei, si, { weight: e.target.value })} aria-label={`${ex.name} set ${si + 1} weight in kg`} />
                     <input className="field tabular mb-1.5 px-2 py-2 text-[14px]" inputMode="numeric" value={s.reps} placeholder={prev ? `${prev.reps} reps` : "reps"} onChange={(e) => update(ei, si, { reps: e.target.value })} aria-label={`${ex.name} set ${si + 1} reps`} />
                     <button
                       type="button"
@@ -314,7 +356,7 @@ export function WorkoutSession({
           setNewEx("");
           start(async () => {
             const id = await ensureExercise(n);
-            setExercises((xs) => [...xs, { exercise_id: id, name: n, target: null, ref: null, goal: null, last: null, suggestion: null, sets: [0, 1, 2].map(() => ({ reps: "", weight: "", done: false })) }]);
+            setExercises((xs) => [...xs, { exercise_id: id, name: n, target: null, ref: null, goal: null, last: null, equipment: conversionOf(n) ? defaultEquipment(n) : null, suggestion: null, sets: [0, 1, 2].map(() => ({ reps: "", weight: "", done: false })) }]);
           });
         }}
       >
