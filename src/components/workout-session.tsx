@@ -10,7 +10,7 @@ import { PrivacyToggle } from "@/components/form-bits";
 import { Confetti } from "@/components/confetti";
 import { kg } from "@/lib/format";
 import { suggestNext, type LastTime, type Suggestion } from "@/lib/suggest";
-import { conversionOf, convertWeight, defaultEquipment, equipmentLabel, stepFor, type Equipment } from "@/lib/equipment";
+import { conversionOf, convertWeight, defaultEquipment, dumbbellName, equipmentLabel, stepFor, type Equipment } from "@/lib/equipment";
 import type { Feel } from "@/lib/types";
 
 const FEELS: { value: Feel; label: string; glyph: string; hint: string }[] = [
@@ -247,7 +247,7 @@ export function WorkoutSession({
                 <div className="flex border border-line p-0.5 text-[12px] font-semibold" role="group" aria-label="Barbell or dumbbell">
                   {(["barbell", "dumbbell"] as const).map((eq) => (
                     <button key={eq} type="button" aria-pressed={ex.equipment === eq} onClick={() => switchTo(ei, eq)} className={`px-3 py-1 capitalize ${ex.equipment === eq ? "bg-ink text-bg" : "text-mute"}`}>
-                      {eq === "dumbbell" ? "Dumbbells" : "Barbell"}
+                      {eq === "dumbbell" ? dumbbellName(ex.name) : "Barbell"}
                     </button>
                   ))}
                 </div>
@@ -274,7 +274,7 @@ export function WorkoutSession({
                   <>
                     <br />
                     <span className="text-ink">
-                      With {ex.equipment === "dumbbell" ? "dumbbells" : "a barbell"} that&apos;s about{" "}
+                      With {ex.equipment === "dumbbell" ? (dumbbellName(ex.name) === "Goblet" ? "a goblet squat" : "dumbbells") : "a barbell"} that&apos;s about{" "}
                       <b>{setsSummary(ex.last.sets.map((st) => ({ ...st, weight: convertWeight(ex.name, st.weight, ex.lastEquipment!, ex.equipment!) })))}</b>
                       {ex.equipment === "dumbbell" ? ` (${equipmentLabel(ex.name, "dumbbell")})` : ""}.
                     </span>

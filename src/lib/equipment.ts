@@ -5,7 +5,7 @@
  */
 export type Equipment = "barbell" | "dumbbell";
 
-const RULES: { re: RegExp; factor: number; one?: boolean }[] = [
+const RULES: { re: RegExp; factor: number; one?: boolean; dbName?: string }[] = [
   { re: /hip thrust|glute bridge|bridge/i, factor: 0.5, one: true },
   { re: /bench|chest press|floor press|incline press|decline press/i, factor: 0.4 },
   { re: /overhead press|shoulder press|military|ohp|push press|arnold/i, factor: 0.4 },
@@ -14,20 +14,21 @@ const RULES: { re: RegExp; factor: number; one?: boolean }[] = [
   { re: /skull|lying (tricep|triceps) extension|french press|close.?grip/i, factor: 0.45 },
   { re: /romanian|rdl|stiff.?leg|deadlift|good morning/i, factor: 0.4 },
   { re: /lunge|split squat|bulgarian|step.?up/i, factor: 0.35 },
-  { re: /squat(?!.*goblet)/i, factor: 0.35 },
+  // A squat's dumbbell version is the goblet squat: one dumbbell held at the chest, about 55% of the bar.
+  { re: /squat/i, factor: 0.55, one: true, dbName: "Goblet" },
   { re: /shrug/i, factor: 0.45 },
   { re: /calf raise/i, factor: 0.4 },
 ];
 
 /** Whether an exercise has both versions, and how they convert. Machines, cables and bodyweight moves have no toggle. */
 export function conversionOf(name: string) {
-  if (/machine|cable|smith|pulldown|pull.?up|chin|dip|push.?up|press.?up|plank|crunch|leg press|leg curl|leg extension|band|kettlebell|goblet/i.test(name)) return null;
+  if (/machine|cable|smith|pulldown|pull.?up|chin|dip|push.?up|press.?up|plank|crunch|leg press|leg curl|leg extension|band|kettlebell/i.test(name)) return null;
   return RULES.find((r) => r.re.test(name)) ?? null;
 }
 
 /** What a lift's sets were done with when nothing was recorded: dumbbell if the name says so, else barbell. */
 export function defaultEquipment(name: string): Equipment {
-  return /dumbbell|\bdb\b|\bdbs\b/i.test(name) ? "dumbbell" : "barbell";
+  return /dumbbell|goblet|\bdb\b|\bdbs\b/i.test(name) ? "dumbbell" : "barbell";
 }
 
 const roundTo = (v: number, step: number) => Math.round(v / step) * step;
@@ -51,4 +52,9 @@ export function equipmentLabel(name: string, e: Equipment) {
 /** The next weight up that you can actually pick: dumbbells come in 1 kg steps to 10 kg, then 2 kg. */
 export function stepFor(e: Equipment | null | undefined) {
   return e === "dumbbell" ? (w: number) => (w >= 10 ? 2 : 1) : undefined;
+}
+
+/** The name on the toggle's second button: "Goblet" for squats, "Dumbbells" for the rest. */
+export function dumbbellName(name: string) {
+  return conversionOf(name)?.dbName ?? "Dumbbells";
 }
