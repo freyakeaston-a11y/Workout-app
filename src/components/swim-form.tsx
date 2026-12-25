@@ -5,12 +5,12 @@ import { saveSwim } from "@/app/actions/log";
 import { PrivacyToggle, localNow } from "@/components/form-bits";
 import { pacePer100m, parseDuration } from "@/lib/format";
 
-const POOLS = [25, 50, 33.3];
+const POOLS = [15, 25, 50, 33.3];
 
 export function SwimForm({ defaultPrivate = false }: { defaultPrivate?: boolean }) {
   const router = useRouter();
   const [title, setTitle] = useState("Pool swim");
-  const [pool, setPool] = useState("25");
+  const [pool, setPool] = useState("15");
   const [lengths, setLengths] = useState("");
   const [time, setTime] = useState("");
   const [notes, setNotes] = useState("");
